@@ -1,0 +1,100 @@
+import React from "react";
+import { createDrawerNavigator } from "@react-navigation/drawer";
+import StudentDrawerContent from "./StudentDrawerContent";
+import { StudentDrawerParamList } from "../types/navigation";
+
+// Core screens
+import DashboardScreen from "../screens/dashboard/DashboardScreen";
+import ProfileScreen from "../screens/profile/ProfileScreen";
+import CourseDetailsScreen from "../screens/general/CourseDetailsScreen";
+import EvaluationScreen from "../screens/general/EvaluationScreen";
+
+// Enrollment screens
+import OnlineEnrollmentScreen from "../screens/enrollment/OnlineEnrollmentScreen";
+import RegularPathEnrollmentScreen from "../screens/enrollment/RegularPathEnrollmentScreen";
+import IrregularPathEnrollmentScreen from "../screens/enrollment/IrregularPathEnrollmentScreen";
+import BalancePaymentScreen from "../screens/enrollment/BalancePaymentScreen";
+import AdvisedCoursesScreen from "../screens/enrollment/AdvisedCoursesScreen";
+import AddDropCoursesScreen from "../screens/enrollment/AddDropCoursesScreen";
+import DeficienciesScreen from "../screens/enrollment/DeficienciesScreen";
+import RequirementChecklistScreen from "../screens/enrollment/RequirementChecklistScreen";
+
+// Subject flow + My courses + Notifications
+import SubjectSearchScreen from "../screens/dashboard/SubjectSearchScreen";
+
+import MyCoursesScreen from "../screens/dashboard/MyCoursesScreen";
+import NotificationsScreen from "../screens/dashboard/NotificationsScreen";
+
+// Semestral grades
+import ViewSemestralGradesScreen from "../screens/ViewSemestralGradesScreen";
+
+// Other screens
+import GraduationScreen from "../screens/general/GraduationScreen";
+import HelpScreen from "../screens/general/HelpScreen";
+import SettingsScreen from "../screens/general/SettingsScreen";
+import LogoutScreen from "../screens/general/LogoutScreen";
+
+const Drawer = createDrawerNavigator<StudentDrawerParamList>();
+
+export default function StudentDrawer() {
+  return (
+    <Drawer.Navigator
+      drawerContent={(props) => <StudentDrawerContent {...props} />}
+      screenOptions={{
+        headerShown: false,
+        drawerType: "front",
+        drawerStyle: {
+          backgroundColor: "#0B0F14",
+          width: 260,
+        }
+      }}
+    >
+      {/* Primary */}
+      <Drawer.Screen name="Dashboard" component={DashboardScreen} />
+
+      {/* Subject flow */}
+      <Drawer.Screen name="Subject Search" component={SubjectSearchScreen} />
+
+      <Drawer.Screen name="My Courses" component={MyCoursesScreen} />
+      <Drawer.Screen name="Notifications" component={NotificationsScreen} />
+
+      {/* Profile / Info */}
+      <Drawer.Screen name="Profile" component={ProfileScreen} />
+      <Drawer.Screen name="Course Details" component={CourseDetailsScreen} />
+      <Drawer.Screen name="Evaluation" component={EvaluationScreen} />
+
+      {/* Enrollment */}
+      <Drawer.Screen name="Online Enrollment" component={OnlineEnrollmentScreen} />
+      <Drawer.Screen
+        name="Regular Path Enrollment"
+        component={RegularPathEnrollmentScreen}
+      />
+      <Drawer.Screen
+        name="Irregular Path Enrollment"
+        component={IrregularPathEnrollmentScreen}
+      />
+      <Drawer.Screen name="Balance Payment" component={BalancePaymentScreen} />
+      <Drawer.Screen name="Advised Courses" component={AdvisedCoursesScreen} />
+      <Drawer.Screen name="Add/Drop Courses" component={AddDropCoursesScreen} />
+      <Drawer.Screen name="Deficiencies" component={DeficienciesScreen} />
+      <Drawer.Screen
+        name="Requirement Checklist"
+        component={RequirementChecklistScreen}
+      />
+
+      {/* Semestral grades */}
+      <Drawer.Screen
+        name="View Semestral Grades"
+        component={ViewSemestralGradesScreen}
+      />
+
+      {/* Graduation */}
+      <Drawer.Screen name="Graduation" component={GraduationScreen} />
+
+      {/* Misc */}
+      <Drawer.Screen name="Help" component={HelpScreen} />
+      <Drawer.Screen name="Settings" component={SettingsScreen} />
+      <Drawer.Screen name="Logout" component={LogoutScreen} />
+    </Drawer.Navigator>
+  );
+}
