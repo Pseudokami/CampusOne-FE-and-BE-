@@ -13,8 +13,10 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { CommonActions } from '@react-navigation/native';
 import { theme } from '../../theme/colors';
 import { signIn } from '../../api/auth';
+import GoogleIcon from '../../components/GoogleIcon';
 
 const colors = theme.colors;
 
@@ -39,6 +41,8 @@ export default function LoginScreen({ navigation }: Props) {
   }, []);
 
   const handleLogin = async () => {
+    console.log('LOGIN BUTTON CLICKED');
+
     if (!username.trim() || !password.trim()) {
       Alert.alert('Missing details', 'Please enter your email and password.');
       return;
@@ -46,15 +50,28 @@ export default function LoginScreen({ navigation }: Props) {
 
     try {
       setIsSubmitting(true);
-      const { error } = await signIn(username.trim(), password);
+      console.log('Attempting sign in with:', username.trim());
+
+      const { data, error } = await signIn(username.trim(), password);
+
+      console.log('SIGN IN DATA:', data);
+      console.log('SIGN IN ERROR:', error);
 
       if (error) {
         Alert.alert('Login failed', error.message);
         return;
       }
 
-      navigation.replace('Student');
+      console.log('SIGN IN SUCCESS - navigating to Student');
+
+      navigation.dispatch(
+        CommonActions.reset({
+          index: 0,
+          routes: [{ name: 'Student' }],
+        })
+      );
     } catch (err: any) {
+      console.log('LOGIN CATCH ERROR:', err);
       Alert.alert('Login failed', err?.message || 'Something went wrong.');
     } finally {
       setIsSubmitting(false);
@@ -188,8 +205,8 @@ export default function LoginScreen({ navigation }: Props) {
             </View>
 
             <TouchableOpacity style={styles.googleBtn} activeOpacity={0.9}>
-              <Ionicons name="logo-google" size={20} color="#4285F4" />
-              <Text style={styles.googleText}>Google</Text>
+              <GoogleIcon size={20} />
+              <Text style={styles.googleText}>Continue with Google</Text>
             </TouchableOpacity>
           </View>
         </ScrollView>

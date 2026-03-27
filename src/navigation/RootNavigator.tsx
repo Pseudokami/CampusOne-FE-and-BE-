@@ -7,6 +7,7 @@ import StudentDrawer from './StudentDrawer';
 import ApplicantStack from './ApplicantStack';
 import AlumniScreen from '../screens/general/AlumniScreen';
 import { useAuth } from '../context/AuthContext';
+import { View } from 'react-native';
 import { supabase } from '../lib/supabase';
 
 export type RootStackParamList = {
@@ -31,7 +32,10 @@ export default function RootNavigator() {
     let isMounted = true;
 
     const loadRole = async () => {
+      console.log('RootNavigator session:', session);
+
       if (!session?.user?.id) {
+        console.log('No session user id found.');
         if (isMounted) {
           setRole(null);
           setRoleLoading(false);
@@ -43,22 +47,57 @@ export default function RootNavigator() {
         setRoleLoading(true);
       }
 
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('role')
-        .eq('id', session.user.id)
-        .single();
+      try {
+        console.log('Checking student profile for user id:', session.user.id);
 
-      if (!isMounted) return;
+        const { data: student, error: studentError } = await supabase
+          .from('profiles')
+          .select('id, email')
+          .eq('id', session.user.id)
+          .maybeSingle();
 
-      if (error) {
-        console.log('Failed to load profile role:', error.message);
+        console.log('Student lookup data:', student);
+        console.log('Student lookup error:', studentError);
+
+        if (!isMounted) return;
+
+        if (student) {
+          console.log('Detected student account');
+          setRole('student');
+          return;
+        }
+
+        console.log('Checking applicant profile for user id:', session.user.id);
+
+        const { data: applicant, error: applicantError } = await supabase
+          .from('applicant_profiles')
+          .select('id, email')
+          .eq('id', session.user.id)
+          .maybeSingle();
+
+        console.log('Applicant lookup data:', applicant);
+        console.log('Applicant lookup error:', applicantError);
+
+        if (!isMounted) return;
+
+        if (applicant) {
+          console.log('Detected applicant account');
+          setRole('applicant');
+          return;
+        }
+
+        console.log('No matching student or applicant profile found.');
         setRole(null);
-      } else {
-        setRole((data?.role as UserRole) ?? null);
+      } catch (error) {
+        console.error('Role detection failed:', error);
+        if (isMounted) {
+          setRole(null);
+        }
+      } finally {
+        if (isMounted) {
+          setRoleLoading(false);
+        }
       }
-
-      setRoleLoading(false);
     };
 
     loadRole();
@@ -69,11 +108,13 @@ export default function RootNavigator() {
   }, [session?.user?.id]);
 
   if (loading || roleLoading) {
-    return null;
+    return <View style={{ flex: 1, backgroundColor: '#F3F4F6' }} />;
   }
 
+  console.log('Final routing decision:', { hasSession: !!session, role });
+
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
+    <Stack.Navigator initialRouteName="SelectCampus" screenOptions={{ headerShown: false }}>
       {!session ? (
         <>
           <Stack.Screen name="SelectCampus" component={SelectCampusScreen} />
@@ -81,7 +122,6 @@ export default function RootNavigator() {
           <Stack.Screen name="Auth" component={AuthStack} />
           <Stack.Screen name="Applicant" component={ApplicantStack} />
           <Stack.Screen name="Alumni" component={AlumniScreen} />
-          <Stack.Screen name="Student" component={StudentDrawer} />
         </>
       ) : role === 'applicant' ? (
         <>
@@ -92,7 +132,7 @@ export default function RootNavigator() {
           <Stack.Screen name="SelectCampus" component={SelectCampusScreen} />
           <Stack.Screen name="Landing" component={LandingScreen} />
         </>
-      ) : (
+      ) : role === 'student' || role === 'admin' ? (
         <>
           <Stack.Screen name="Student" component={StudentDrawer} />
           <Stack.Screen name="Applicant" component={ApplicantStack} />
@@ -100,6 +140,14 @@ export default function RootNavigator() {
           <Stack.Screen name="Auth" component={AuthStack} />
           <Stack.Screen name="SelectCampus" component={SelectCampusScreen} />
           <Stack.Screen name="Landing" component={LandingScreen} />
+        </>
+      ) : (
+        <>
+          <Stack.Screen name="SelectCampus" component={SelectCampusScreen} />
+          <Stack.Screen name="Landing" component={LandingScreen} />
+          <Stack.Screen name="Auth" component={AuthStack} />
+          <Stack.Screen name="Applicant" component={ApplicantStack} />
+          <Stack.Screen name="Alumni" component={AlumniScreen} />
         </>
       )}
     </Stack.Navigator>

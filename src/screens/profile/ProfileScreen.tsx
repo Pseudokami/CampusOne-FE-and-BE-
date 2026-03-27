@@ -5,13 +5,26 @@ import { useNavigation, DrawerActions } from '@react-navigation/native';
 import { theme } from '../../theme/colors';
 const colors = theme.colors;
 import Card from '../../components/Card';
+import { useAuth } from '../../context/AuthContext';
 
 export default function ProfileScreen() {
   const nav = useNavigation<any>();
+  const { profile } = useAuth();
+
+  const displayName = profile?.full_name ?? '—';
+
+  const formatDate = (iso: string | null) => {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    return d.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+  };
+
   return (
     <View style={styles.page}>
       <View style={styles.topBar}>
-        <TouchableOpacity onPress={() => nav.dispatch(DrawerActions.openDrawer())}><Ionicons name="menu" size={22} color="white" /></TouchableOpacity>
+        <TouchableOpacity onPress={() => nav.dispatch(DrawerActions.openDrawer())}>
+          <Ionicons name="menu" size={22} color="white" />
+        </TouchableOpacity>
         <Text style={styles.topTitle}><Text style={styles.campusText}>CAMPUS</Text> Portal</Text>
         <Ionicons name="notifications-outline" size={20} color="white" />
       </View>
@@ -19,11 +32,11 @@ export default function ProfileScreen() {
         <Card style={styles.centerCard}>
           <View style={styles.avatar}><Ionicons name="person" size={54} color="white" /></View>
           <Text style={styles.title}>Student Profile</Text>
-          <Info icon="person-outline" label="Full Name" value="Juan Santos Dela Cruz" />
-          <Info icon="mail-outline" label="Email" value="juan.delacruz@university.edu.ph" />
-          <Info icon="call-outline" label="Contact Number" value="+63 912 345 6789" />
-          <Info icon="location-outline" label="Address" value="123 Main Street, Quezon City, Metro Manila" />
-          <Info icon="calendar-outline" label="Date of Birth" value="January 15, 2003" />
+          <Info icon="person-outline" label="Full Name" value={displayName} />
+          <Info icon="mail-outline" label="Email" value={profile?.email ?? '—'} />
+          <Info icon="call-outline" label="Contact Number" value={profile?.contact_number ?? '—'} />
+          <Info icon="location-outline" label="Address" value={profile?.address ?? '—'} />
+          <Info icon="calendar-outline" label="Date of Birth" value={formatDate(profile?.date_of_birth ?? null)} />
           <TouchableOpacity style={styles.editBtn}><Text style={styles.editText}>Edit Profile</Text></TouchableOpacity>
         </Card>
       </ScrollView>

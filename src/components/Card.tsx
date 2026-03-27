@@ -1,19 +1,13 @@
 import React from 'react';
-import { View, StyleSheet, ViewStyle } from 'react-native';
-import { colors } from '../theme/colors';
-import { getFontStyle } from '../theme/fonts';
+import { View, StyleSheet, StyleProp, ViewStyle } from 'react-native';
 
 interface CardProps {
   children: React.ReactNode;
-  style?: ViewStyle;
+  style?: StyleProp<ViewStyle>;
 }
 
 export default function Card({ children, style }: CardProps) {
-  return (
-    <View style={[styles.card, style]}>
-      {children}
-    </View>
-  );
+  return <View style={[styles.card, style]}>{children}</View>;
 }
 
 const styles = StyleSheet.create({
@@ -23,6 +17,6 @@ const styles = StyleSheet.create({
     padding: 16,
     marginVertical: 8,
     boxShadow: '0 4px 12px rgba(0, 0, 0, 0.08)',
-    elevation: 3, // Android shadow
+    elevation: 3,
   },
 });

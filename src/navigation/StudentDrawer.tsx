@@ -21,7 +21,6 @@ import RequirementChecklistScreen from "../screens/enrollment/RequirementCheckli
 
 // Subject flow + My courses + Notifications
 import SubjectSearchScreen from "../screens/dashboard/SubjectSearchScreen";
-
 import MyCoursesScreen from "../screens/dashboard/MyCoursesScreen";
 import NotificationsScreen from "../screens/dashboard/NotificationsScreen";
 
@@ -46,24 +45,20 @@ export default function StudentDrawer() {
         drawerStyle: {
           backgroundColor: "#0B0F14",
           width: 260,
-        }
+        },
+        drawerPosition: "left",
       }}
     >
-      {/* Primary */}
       <Drawer.Screen name="Dashboard" component={DashboardScreen} />
 
-      {/* Subject flow */}
       <Drawer.Screen name="Subject Search" component={SubjectSearchScreen} />
-
       <Drawer.Screen name="My Courses" component={MyCoursesScreen} />
       <Drawer.Screen name="Notifications" component={NotificationsScreen} />
 
-      {/* Profile / Info */}
       <Drawer.Screen name="Profile" component={ProfileScreen} />
       <Drawer.Screen name="Course Details" component={CourseDetailsScreen} />
       <Drawer.Screen name="Evaluation" component={EvaluationScreen} />
 
-      {/* Enrollment */}
       <Drawer.Screen name="Online Enrollment" component={OnlineEnrollmentScreen} />
       <Drawer.Screen
         name="Regular Path Enrollment"
@@ -82,16 +77,13 @@ export default function StudentDrawer() {
         component={RequirementChecklistScreen}
       />
 
-      {/* Semestral grades */}
       <Drawer.Screen
         name="View Semestral Grades"
         component={ViewSemestralGradesScreen}
       />
 
-      {/* Graduation */}
       <Drawer.Screen name="Graduation" component={GraduationScreen} />
 
-      {/* Misc */}
       <Drawer.Screen name="Help" component={HelpScreen} />
       <Drawer.Screen name="Settings" component={SettingsScreen} />
       <Drawer.Screen name="Logout" component={LogoutScreen} />

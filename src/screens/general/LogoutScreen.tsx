@@ -9,7 +9,7 @@ export default function LogoutScreen() {
   useEffect(() => {
     const logout = async () => {
       await signOutUser();
-      nav.reset({ index: 0, routes: [{ name: 'Auth' }] });
+      nav.reset({ index: 0, routes: [{ name: 'SelectCampus' }] });
     };
 
     logout();
