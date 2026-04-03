@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -8,77 +8,92 @@ import {
   FlatList,
   Modal,
   ScrollView,
+  ActivityIndicator,
+  Alert,
 } from 'react-native';
-import { useNavigation, DrawerActions } from '@react-navigation/native';
+import { useNavigation, useRoute, DrawerActions } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import Card from '../../components/Card';
 import { theme } from '../../theme/colors';
+import { useAuth } from '../../context/AuthContext';
+import { useCart } from '../../context/CartContext';
+import {
+  fetchStudent,
+  fetchOfferings,
+  submitEnrollment,
+  isEnrollmentError,
+  SubjectOffering,
+} from '../../api/enrollment';
+
 const colors = theme.colors;
 
-const subjects = [
-  {
-    id: '1',
-    code: 'CS401',
-    name: 'Software Engineering 2',
-    instructor: 'Prof. Smith',
-    schedule: 'Mon 1:00 PM',
-    slots: '15 / 40 slots available',
-    units: 3,
-  },
-  {
-    id: '2',
-    code: 'CS201',
-    name: 'Software Engineering 1',
-    instructor: 'Dr. Brown',
-    schedule: 'Thu 2:00 PM',
-    slots: '12 / 40 slots available',
-    units: 3,
-  },
-  {
-    id: '3',
-    code: 'MATH301',
-    name: 'Statistics Essentials for Analytics',
-    instructor: 'Dr. Johnson',
-    schedule: 'Tue 9:00 AM',
-    slots: '8 / 35 slots available',
-    units: 3,
-  },
-];
+import TopBar from '../../components/TopBar';
 
 export default function IrregularPathEnrollmentScreen() {
   const nav = useNavigation<any>();
+  const route = useRoute<any>();
+  const { schoolYear, term } = route.params as { schoolYear: string; term: string };
+
+  const { user } = useAuth();
+  const { items, addItem, removeItem, totalUnits, clearCart } = useCart();
+
   const [query, setQuery] = useState('');
-  const [cart, setCart] = useState<string[]>([]);
+  const [offerings, setOfferings] = useState<SubjectOffering[]>([]);
+  const [loadingOfferings, setLoadingOfferings] = useState(true);
+  const [studentId, setStudentId] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const [reviewModalVisible, setReviewModalVisible] = useState(false);
+  const [confirmModal, setConfirmModal] = useState<{ enrollmentId: string; status: string } | null>(null);
+
+  useEffect(() => {
+    if (!user) return;
+    fetchStudent(user.id).then((result) => {
+      if (!isEnrollmentError(result)) {
+        setStudentId(result.id);
+      }
+    });
+  }, [user]);
+
+  useEffect(() => {
+    setLoadingOfferings(true);
+    fetchOfferings(schoolYear, term).then((result) => {
+      if (!isEnrollmentError(result)) {
+        setOfferings(result);
+      }
+      setLoadingOfferings(false);
+    });
+  }, [schoolYear, term]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return subjects;
-    return subjects.filter((item) =>
-      (item.name + item.code + item.instructor).toLowerCase().includes(q),
+    if (!q) return offerings;
+    return offerings.filter((item) =>
+      (item.subjectTitle + item.subjectCode + (item.instructor ?? '')).toLowerCase().includes(q),
     );
-  }, [query]);
+  }, [query, offerings]);
 
-  const selectedSubjects = useMemo(
-    () => subjects.filter((subject) => cart.includes(subject.id)),
-    [cart],
-  );
-
-  const totalUnits = selectedSubjects.reduce((sum, subject) => sum + subject.units, 0);
+  const handleSubmit = async () => {
+    if (!studentId || items.length === 0) return;
+    setSubmitting(true);
+    const result = await submitEnrollment(
+      studentId,
+      schoolYear,
+      term,
+      items.map((i) => i.offeringId),
+    );
+    setSubmitting(false);
+    setReviewModalVisible(false);
+    if (isEnrollmentError(result)) {
+      Alert.alert('Enrollment Failed', result.message);
+    } else {
+      setConfirmModal({ enrollmentId: result.enrollmentId, status: result.status });
+      clearCart();
+    }
+  };
 
   return (
     <View style={styles.page}>
-      <View style={styles.topBar}>
-        <TouchableOpacity onPress={() => nav.dispatch(DrawerActions.openDrawer())}>
-          <Ionicons name="menu" size={22} color="white" />
-        </TouchableOpacity>
-
-        <Text style={styles.topTitle}>
-          <Text style={styles.campusText}>CAMPUS</Text> Portal
-        </Text>
-
-        <Ionicons name="notifications-outline" size={20} color="white" />
-      </View>
+      <TopBar />
 
       <ScrollView contentContainerStyle={{ paddingBottom: 30 }}>
         <View style={styles.contentContainer}>
@@ -95,71 +110,91 @@ export default function IrregularPathEnrollmentScreen() {
             placeholderTextColor="#9CA3AF"
           />
 
-          <FlatList
-            data={filtered}
-            keyExtractor={(item) => item.id}
-            scrollEnabled={false}
-            renderItem={({ item }) => {
-              const added = cart.includes(item.id);
-              return (
-                <Card>
-                  <View style={styles.subjectRow}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.subjectName}>{item.name}</Text>
-                      <Text style={styles.subjectMeta}>
-                        {item.code} • {item.instructor}
-                      </Text>
-                      <Text style={styles.subjectMeta}>
-                        {item.schedule} • {item.slots}
-                      </Text>
-                    </View>
+          {loadingOfferings ? (
+            <ActivityIndicator size="large" color={colors.primary} style={{ marginVertical: 20 }} />
+          ) : (
+            <FlatList
+              data={filtered}
+              keyExtractor={(item) => item.id}
+              scrollEnabled={false}
+              renderItem={({ item }) => {
+                const added = items.some((i) => i.offeringId === item.id);
+                const slotsText = `${item.slotsTotal - item.slotsTaken} / ${item.slotsTotal} slots available`;
+                return (
+                  <Card>
+                    <View style={styles.subjectRow}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.subjectName}>{item.subjectTitle}</Text>
+                        <Text style={styles.subjectMeta}>
+                          {item.subjectCode} • {item.instructor ?? 'TBA'}
+                        </Text>
+                        <Text style={styles.subjectMeta}>
+                          {item.schedule ?? 'TBA'} • {slotsText}
+                        </Text>
+                      </View>
 
-                    <TouchableOpacity
-                      style={[styles.addBtn, added && styles.addedBtn]}
-                      onPress={() =>
-                        setCart((prev) =>
-                          added ? prev.filter((x) => x !== item.id) : [...prev, item.id],
-                        )
-                      }
-                    >
-                      <Text style={styles.addBtnText}>{added ? '✓' : '+'}</Text>
-                    </TouchableOpacity>
-                  </View>
-                </Card>
-              );
-            }}
-          />
+                      <TouchableOpacity
+                        style={[
+                          styles.addBtn,
+                          added && styles.addedBtn,
+                          item.isFull && !added && styles.fullBtn,
+                        ]}
+                        disabled={item.isFull && !added}
+                        onPress={() => {
+                          if (added) {
+                            removeItem(item.id);
+                          } else {
+                            addItem({
+                              offeringId: item.id,
+                              subjectCode: item.subjectCode,
+                              subjectTitle: item.subjectTitle,
+                              units: item.units,
+                              schedule: item.schedule,
+                              instructor: item.instructor,
+                              section: item.section,
+                            });
+                          }
+                        }}
+                      >
+                        <Text style={styles.addBtnText}>{added ? '✓' : item.isFull ? '✕' : '+'}</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </Card>
+                );
+              }}
+            />
+          )}
 
           <Card style={styles.cartCard}>
             <Text style={styles.cartTitle}>Subject Cart</Text>
 
-            {selectedSubjects.length === 0 ? (
+            {items.length === 0 ? (
               <Text style={styles.emptyCartText}>No subjects added yet.</Text>
             ) : (
-              selectedSubjects.map((subject) => (
-                <View key={subject.id} style={styles.selectedRow}>
+              items.map((cartItem) => (
+                <View key={cartItem.offeringId} style={styles.selectedRow}>
                   <View>
-                    <Text style={styles.selectedCode}>{subject.code}</Text>
-                    <Text style={styles.selectedUnits}>{subject.units} units</Text>
+                    <Text style={styles.selectedCode}>{cartItem.subjectCode}</Text>
+                    <Text style={styles.selectedUnits}>{cartItem.units} units</Text>
                   </View>
 
-                  <TouchableOpacity onPress={() => setCart((prev) => prev.filter((x) => x !== subject.id))}>
+                  <TouchableOpacity onPress={() => removeItem(cartItem.offeringId)}>
                     <Text style={styles.removeText}>Remove</Text>
                   </TouchableOpacity>
                 </View>
               ))
             )}
 
-            <Row label="Total Subjects" value={String(cart.length)} />
+            <Row label="Total Subjects" value={String(items.length)} />
             <Row label="Total Units" value={String(totalUnits)} accent />
             <Row label="Unit Limit" value="24" />
 
             <TouchableOpacity
               style={[
                 styles.submitBtn,
-                selectedSubjects.length === 0 && styles.submitBtnDisabled,
+                items.length === 0 && styles.submitBtnDisabled,
               ]}
-              disabled={selectedSubjects.length === 0}
+              disabled={items.length === 0}
               onPress={() => setReviewModalVisible(true)}
             >
               <Text style={styles.submitText}>Submit for Review</Text>
@@ -167,54 +202,88 @@ export default function IrregularPathEnrollmentScreen() {
 
             <Text style={styles.note}>Enrollment is subject to advisor approval.</Text>
           </Card>
-
-          <Modal
-            visible={reviewModalVisible}
-            transparent
-            animationType="fade"
-            onRequestClose={() => setReviewModalVisible(false)}
-          >
-            <View style={styles.modalOverlay}>
-              <View style={styles.modalCard}>
-                <Text style={styles.modalTitle}>Request Submitted</Text>
-                <Text style={styles.modalMessage}>
-                  We will get back to you after your subject request has been reviewed.
-                </Text>
-
-                <View style={styles.inProgressBadge}>
-                  <Text style={styles.inProgressText}>In Progress</Text>
-                </View>
-
-                <TouchableOpacity
-                  style={styles.modalButton}
-                  onPress={() => setReviewModalVisible(false)}
-                >
-                  <Text style={styles.modalButtonText}>Okay</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          </Modal>
         </View>
       </ScrollView>
+
+      {/* Review confirmation modal */}
+      <Modal
+        visible={reviewModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => !submitting && setReviewModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Submit for Review</Text>
+            <Text style={styles.modalMessage}>
+              Are you sure you want to submit {items.length} subject{items.length !== 1 ? 's' : ''} ({totalUnits} units)?
+            </Text>
+
+            <TouchableOpacity
+              style={[styles.modalButton, submitting && styles.submitBtnDisabled]}
+              disabled={submitting}
+              onPress={handleSubmit}
+            >
+              {submitting ? (
+                <ActivityIndicator size="small" color="#111827" />
+              ) : (
+                <Text style={styles.modalButtonText}>Submit</Text>
+              )}
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.modalSecondaryButton}
+              disabled={submitting}
+              onPress={() => setReviewModalVisible(false)}
+            >
+              <Text style={styles.modalSecondaryText}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Success confirmation modal */}
+      <Modal
+        visible={!!confirmModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setConfirmModal(null)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Request Submitted</Text>
+            <Text style={styles.modalMessage}>
+              We will get back to you after your subject request has been reviewed.
+            </Text>
+
+            <View style={styles.inProgressBadge}>
+              <Text style={styles.inProgressText}>{confirmModal?.status ?? 'submitted'}</Text>
+            </View>
+
+            {confirmModal && (
+              <Text style={styles.enrollmentIdText}>
+                Enrollment ID: {confirmModal.enrollmentId}
+              </Text>
+            )}
+
+            <TouchableOpacity
+              style={styles.modalButton}
+              onPress={() => setConfirmModal(null)}
+            >
+              <Text style={styles.modalButtonText}>Okay</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
 
-function Row({
-  label,
-  value,
-  accent,
-}: {
-  label: string;
-  value: string;
-  accent?: boolean;
-}) {
+function Row({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
   return (
     <View style={styles.cartRow}>
       <Text style={styles.cartRowLabel}>{label}</Text>
-      <Text style={[styles.cartRowValue, accent && { color: '#EAB308' }]}>
-        {value}
-      </Text>
+      <Text style={[styles.cartRowValue, accent && { color: '#EAB308' }]}>{value}</Text>
     </View>
   );
 }
@@ -234,11 +303,7 @@ const styles = StyleSheet.create({
   topTitle: { color: 'white', fontWeight: '800', letterSpacing: 0.3 },
   campusText: { color: colors.primary },
 
-  contentContainer: {
-    marginHorizontal: 14,
-  },
-
-  container: { marginTop: 8 },
+  contentContainer: { marginHorizontal: 14 },
 
   title: { fontSize: 18, fontWeight: '600', color: '#181818' },
 
@@ -276,17 +341,15 @@ const styles = StyleSheet.create({
 
   addedBtn: { backgroundColor: '#10B981' },
 
+  fullBtn: { backgroundColor: '#9CA3AF' },
+
   addBtnText: { color: '#fff', fontWeight: '900', fontSize: 18 },
 
   cartCard: { backgroundColor: '#0A1222' },
 
   cartTitle: { color: '#fff', fontWeight: '600', marginBottom: 10 },
 
-  emptyCartText: {
-    color: '#D1D5DB',
-    marginBottom: 10,
-    fontSize: 12.5,
-  },
+  emptyCartText: { color: '#D1D5DB', marginBottom: 10, fontSize: 12.5 },
 
   selectedRow: {
     backgroundColor: '#111827',
@@ -299,29 +362,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
 
-  selectedCode: {
-    color: '#FFFFFF',
-    fontWeight: '600',
-    fontSize: 13.5,
-  },
+  selectedCode: { color: '#FFFFFF', fontWeight: '600', fontSize: 13.5 },
 
-  selectedUnits: {
-    color: '#9CA3AF',
-    fontSize: 12,
-    marginTop: 3,
-  },
+  selectedUnits: { color: '#9CA3AF', fontSize: 12, marginTop: 3 },
 
-  removeText: {
-    color: '#F87171',
-    fontSize: 12.5,
-    fontWeight: '600',
-  },
+  removeText: { color: '#F87171', fontSize: 12.5, fontWeight: '600' },
 
-  cartRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 6,
-  },
+  cartRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 },
 
   cartRowLabel: { color: '#D1D5DB' },
 
@@ -336,9 +383,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
 
-  submitBtnDisabled: {
-    opacity: 0.45,
-  },
+  submitBtnDisabled: { opacity: 0.45 },
 
   submitText: { color: '#111827', fontWeight: '600' },
 
@@ -360,12 +405,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
 
-  modalTitle: {
-    fontSize: 17,
-    fontWeight: '600',
-    color: '#111827',
-    marginBottom: 8,
-  },
+  modalTitle: { fontSize: 17, fontWeight: '600', color: '#111827', marginBottom: 8 },
 
   modalMessage: {
     textAlign: 'center',
@@ -380,14 +420,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 999,
-    marginBottom: 16,
+    marginBottom: 10,
   },
 
-  inProgressText: {
-    color: '#2563EB',
-    fontWeight: '600',
-    fontSize: 13,
-  },
+  inProgressText: { color: '#2563EB', fontWeight: '600', fontSize: 13 },
+
+  enrollmentIdText: { color: '#6B7280', fontSize: 11.5, marginBottom: 14 },
 
   modalButton: {
     width: '100%',
@@ -396,11 +434,20 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
+    marginTop: 4,
   },
 
-  modalButtonText: {
-    color: '#111827',
-    fontWeight: '600',
-    fontSize: 14,
+  modalButtonText: { color: '#111827', fontWeight: '600', fontSize: 14 },
+
+  modalSecondaryButton: {
+    width: '100%',
+    height: 44,
+    borderRadius: 10,
+    backgroundColor: '#F3F4F6',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 10,
   },
+
+  modalSecondaryText: { color: '#111827', fontWeight: '600', fontSize: 14 },
 });

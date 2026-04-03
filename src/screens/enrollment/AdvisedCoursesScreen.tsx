@@ -14,19 +14,15 @@ const courses = [
   { code: 'ETHICS 1', name: 'Ethics and Professional Practice', section: 'CS4A', units: 3 },
 ];
 
+import TopBar from '../../components/TopBar';
+
 export default function AdvisedCoursesScreen() {
   const nav = useNavigation<any>();
   const totalUnits = courses.reduce((sum, course) => sum + course.units, 0);
 
   return (
     <View style={styles.page}>
-      <View style={styles.topBar}>
-        <TouchableOpacity onPress={() => nav.dispatch(DrawerActions.openDrawer())}>
-          <Ionicons name="menu" size={22} color="white" />
-        </TouchableOpacity>
-        <Text style={styles.topTitle}><Text style={styles.campusText}>CAMPUS</Text> Portal</Text>
-        <Ionicons name="notifications-outline" size={20} color="white" />
-      </View>
+      <TopBar />
 
       <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
         <View style={styles.card}>

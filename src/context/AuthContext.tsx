@@ -9,8 +9,13 @@ export type Profile = {
   contact_number: string | null;
   address: string | null;
   date_of_birth: string | null;
+  avatar_url: string | null;
   role: string;
   campus: string | null;
+  studentAccountId: string | null;
+  applicantId: string | null;
+  program: string | null;
+  applicantStatus: string | null;
 };
 
 type AuthContextValue = {
@@ -35,10 +40,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       .eq('id', userId)
       .maybeSingle();
 
-    console.log('PROFILE data:', JSON.stringify(data));
-    console.log('PROFILE error:', JSON.stringify(error));
-
     if (data) {
+      // Also fetch student_account linked to this profile's email
+      const { data: studentAccount } = await supabase
+        .from('student_accounts')
+        .select('id, applicant_id, applicant_profiles(program, status)')
+        .eq('email', data.email)
+        .maybeSingle();
+
       setProfile({
         id: data.id,
         full_name: data.full_name ?? null,
@@ -46,8 +55,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         contact_number: data.contact_number ?? null,
         address: data.address ?? null,
         date_of_birth: data.date_of_birth ?? null,
+        avatar_url: data.avatar_url ?? null,
         role: data.role,
         campus: data.campus ?? null,
+        studentAccountId: studentAccount?.id ?? null,
+        applicantId: studentAccount?.applicant_id ?? null,
+        program: (studentAccount as any)?.applicant_profiles?.program ?? null,
+        applicantStatus: (studentAccount as any)?.applicant_profiles?.status ?? null,
       });
     }
   };

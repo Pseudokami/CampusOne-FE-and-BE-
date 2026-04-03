@@ -1,89 +1,105 @@
-import React from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
-import { useNavigation, DrawerActions } from '@react-navigation/native';
+import React, { useEffect, useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  ActivityIndicator,
+  Alert,
+} from 'react-native';
+import { useNavigation, useRoute, DrawerActions } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '../../theme/colors';
+import { useAuth } from '../../context/AuthContext';
+import {
+  fetchStudent,
+  fetchOfferings,
+  submitEnrollment,
+  isEnrollmentError,
+  type SubjectOffering,
+} from '../../api/enrollment';
+
 const colors = theme.colors;
 
-const courses = [
-  {
-    code: 'CS 301',
-    name: 'Data Structures and Algorithms',
-    instructor: 'Dr. Maria Santos',
-    schedule: 'MWF 10:00-11:00 AM',
-    room: 'CL-401',
-    section: 'CS3A',
-    units: 3,
-  },
-  {
-    code: 'CS 302',
-    name: 'Database Management Systems',
-    instructor: 'Prof. Robert Chen',
-    schedule: 'TTh 1:00-2:30 PM',
-    room: 'CL-402',
-    section: 'CS3A',
-    units: 3,
-  },
-  {
-    code: 'CS 303',
-    name: 'Software Engineering',
-    instructor: 'Dr. Anna Reyes',
-    schedule: 'MWF 2:00-3:00 PM',
-    room: 'CL-403',
-    section: 'CS3A',
-    units: 3,
-  },
-  {
-    code: 'CS 304',
-    name: 'Computer Networks',
-    instructor: 'Engr. John Lim',
-    schedule: 'TTh 3:00-4:30 PM',
-    room: 'CL-404',
-    section: 'CS3A',
-    units: 3,
-  },
-  {
-    code: 'MATH 301',
-    name: 'Discrete Mathematics',
-    instructor: 'Prof. Susan Garcia',
-    schedule: 'MWF 8:00-9:00 AM',
-    room: 'SB-201',
-    section: 'CS3A',
-    units: 3,
-  },
-  {
-    code: 'PE 3',
-    name: 'Physical Education 3',
-    instructor: 'Coach David Cruz',
-    schedule: 'Sat 9:00-11:00 AM',
-    room: 'Gym',
-    section: 'CS3A',
-    units: 2,
-  },
-];
-
-type Props = {
-  onConfirm?: () => void;
+type RouteParams = {
+  schoolYear: string;
+  term: string;
 };
 
-export default function RegularPathEnrollmentScreen({ onConfirm }: Props) {
+import TopBar from '../../components/TopBar';
+
+export default function RegularPathEnrollmentScreen() {
   const nav = useNavigation<any>();
-  const totalCourses = courses.length;
-  const totalUnits = courses.reduce((sum, course) => sum + course.units, 0);
+  const route = useRoute();
+  const { schoolYear, term } = route.params as RouteParams;
+  const { user } = useAuth();
+
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [offerings, setOfferings] = useState<SubjectOffering[]>([]);
+  const [studentId, setStudentId] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!user) return;
+
+    const load = async () => {
+      setLoading(true);
+      setLoadError(null);
+
+      const studentResult = await fetchStudent(user.id);
+      if (isEnrollmentError(studentResult)) {
+        setLoadError(studentResult.message);
+        setLoading(false);
+        return;
+      }
+      setStudentId(studentResult.id);
+
+      const offeringsResult = await fetchOfferings(schoolYear, term);
+      if (isEnrollmentError(offeringsResult)) {
+        setLoadError(offeringsResult.message);
+        setLoading(false);
+        return;
+      }
+      setOfferings(offeringsResult);
+      setLoading(false);
+    };
+
+    load();
+  }, [user, schoolYear, term]);
+
+  const handleConfirm = async () => {
+    if (!studentId || offerings.length === 0) return;
+
+    setSubmitting(true);
+    const offeringIds = offerings.map((o) => o.id);
+    const result = await submitEnrollment(studentId, schoolYear, term, offeringIds);
+    setSubmitting(false);
+
+    if (isEnrollmentError(result)) {
+      const friendlyMessage =
+        result.code === 'ALREADY_ENROLLED'
+          ? 'You are already enrolled for this term.'
+          : result.message;
+      Alert.alert('Enrollment Failed', friendlyMessage);
+      return;
+    }
+
+    Alert.alert(
+      'Enrollment Confirmed!',
+      `Enrollment ID: ${result.enrollmentId}\nStatus: ${result.status}`,
+      [{ text: 'OK', onPress: () => nav.goBack() }],
+    );
+  };
+
+  const totalCourses = offerings.length;
+  const totalUnits = offerings.reduce((sum, o) => sum + o.units, 0);
+  const section = offerings.length > 0 ? offerings[0].section : '—';
 
   return (
     <View style={styles.page}>
-      <View style={styles.topBar}>
-        <TouchableOpacity onPress={() => nav.dispatch(DrawerActions.openDrawer())}>
-          <Ionicons name="menu" size={22} color="white" />
-        </TouchableOpacity>
-
-        <Text style={styles.topTitle}>
-          <Text style={styles.campusText}>CAMPUS</Text> Portal
-        </Text>
-
-        <Ionicons name="notifications-outline" size={20} color="white" />
-      </View>
+      <TopBar />
 
       <ScrollView contentContainerStyle={{ paddingBottom: 30 }}>
         <View style={styles.contentContainer}>
@@ -93,95 +109,110 @@ export default function RegularPathEnrollmentScreen({ onConfirm }: Props) {
             curriculum.
           </Text>
 
-          <View style={styles.outerCard}>
-            <View style={styles.summaryCard}>
-              <View style={styles.summaryItem}>
-                <Text style={styles.summaryLabel}>Total Courses:</Text>
-                <Text style={styles.summaryValue}> {totalCourses}</Text>
-              </View>
-
-              <View style={styles.summaryItem}>
-                <Text style={styles.summaryLabel}>Total Units:</Text>
-                <Text style={styles.summaryValue}> {totalUnits}</Text>
-              </View>
-
-              <View style={styles.summaryItem}>
-                <Text style={styles.summaryLabel}>Section:</Text>
-                <Text style={styles.summaryValue}> CS3A</Text>
-              </View>
+          {loading ? (
+            <View style={styles.centered}>
+              <ActivityIndicator size="large" color={colors.primary} />
             </View>
-
-            {courses.map((course, index) => (
-              <View
-                key={`${course.code}-${index}`}
-                style={[
-                  styles.courseCard,
-                  index === courses.length - 1 && { marginBottom: 0 },
-                ]}
-              >
-                <View style={styles.courseTopRow}>
-                  <View style={{ flex: 1, paddingRight: 12 }}>
-                    <Text style={styles.courseCode}>{course.code}</Text>
-                    <Text style={styles.courseName}>{course.name}</Text>
-                  </View>
-
-                  <View style={styles.unitsPill}>
-                    <Text style={styles.unitsText}>{course.units} Units</Text>
-                  </View>
+          ) : loadError ? (
+            <View style={styles.centered}>
+              <Text style={styles.errorText}>{loadError}</Text>
+            </View>
+          ) : (
+            <View style={styles.outerCard}>
+              <View style={styles.summaryCard}>
+                <View style={styles.summaryItem}>
+                  <Text style={styles.summaryLabel}>Total Courses:</Text>
+                  <Text style={styles.summaryValue}> {totalCourses}</Text>
                 </View>
 
-                <View style={styles.metaBlock}>
-                  <View style={styles.metaRow}>
-                    <Ionicons
-                      name="person-outline"
-                      size={18}
-                      color="#6B7280"
-                      style={styles.metaIcon}
-                    />
-                    <Text style={styles.metaText}>{course.instructor}</Text>
-                  </View>
-
-                  <View style={styles.metaRow}>
-                    <Ionicons
-                      name="time-outline"
-                      size={18}
-                      color="#6B7280"
-                      style={styles.metaIcon}
-                    />
-                    <Text style={styles.metaText}>{course.schedule}</Text>
-                  </View>
-
-                  <View style={styles.metaRow}>
-                    <Ionicons
-                      name="location-outline"
-                      size={18}
-                      color="#6B7280"
-                      style={styles.metaIcon}
-                    />
-                    <Text style={styles.metaText}>{course.room}</Text>
-                  </View>
+                <View style={styles.summaryItem}>
+                  <Text style={styles.summaryLabel}>Total Units:</Text>
+                  <Text style={styles.summaryValue}> {totalUnits}</Text>
                 </View>
 
-                <View style={styles.courseDivider} />
-
-                <Text style={styles.sectionText}>
-                  Section:<Text style={styles.sectionValue}> {course.section}</Text>
-                </Text>
+                <View style={styles.summaryItem}>
+                  <Text style={styles.summaryLabel}>Section:</Text>
+                  <Text style={styles.summaryValue}> {section}</Text>
+                </View>
               </View>
-            ))}
 
-            <TouchableOpacity
-              style={styles.primaryBtn}
-              activeOpacity={0.9}
-              onPress={onConfirm}
-            >
-              <Text style={styles.primaryBtnText}>Confirm Block Schedule</Text>
-            </TouchableOpacity>
+              {offerings.map((offering, index) => (
+                <View
+                  key={`${offering.id}-${index}`}
+                  style={[
+                    styles.courseCard,
+                    index === offerings.length - 1 && { marginBottom: 0 },
+                  ]}
+                >
+                  <View style={styles.courseTopRow}>
+                    <View style={{ flex: 1, paddingRight: 12 }}>
+                      <Text style={styles.courseCode}>{offering.subjectCode}</Text>
+                      <Text style={styles.courseName}>{offering.subjectTitle}</Text>
+                    </View>
 
-            <TouchableOpacity style={styles.secondaryBtn} activeOpacity={0.9}>
-              <Text style={styles.secondaryBtnText}>Request Advisor Consultation</Text>
-            </TouchableOpacity>
-          </View>
+                    <View style={styles.unitsPill}>
+                      <Text style={styles.unitsText}>{offering.units} Units</Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.metaBlock}>
+                    <View style={styles.metaRow}>
+                      <Ionicons
+                        name="person-outline"
+                        size={18}
+                        color="#6B7280"
+                        style={styles.metaIcon}
+                      />
+                      <Text style={styles.metaText}>{offering.instructor ?? '—'}</Text>
+                    </View>
+
+                    <View style={styles.metaRow}>
+                      <Ionicons
+                        name="time-outline"
+                        size={18}
+                        color="#6B7280"
+                        style={styles.metaIcon}
+                      />
+                      <Text style={styles.metaText}>{offering.schedule ?? '—'}</Text>
+                    </View>
+
+                    <View style={styles.metaRow}>
+                      <Ionicons
+                        name="location-outline"
+                        size={18}
+                        color="#6B7280"
+                        style={styles.metaIcon}
+                      />
+                      <Text style={styles.metaText}>{offering.room ?? '—'}</Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.courseDivider} />
+
+                  <Text style={styles.sectionText}>
+                    Section:<Text style={styles.sectionValue}> {offering.section}</Text>
+                  </Text>
+                </View>
+              ))}
+
+              <TouchableOpacity
+                style={[styles.primaryBtn, submitting && styles.primaryBtnDisabled]}
+                activeOpacity={0.9}
+                onPress={handleConfirm}
+                disabled={submitting}
+              >
+                {submitting ? (
+                  <ActivityIndicator size="small" color="#ffffff" />
+                ) : (
+                  <Text style={styles.primaryBtnText}>Confirm Block Schedule</Text>
+                )}
+              </TouchableOpacity>
+
+              <TouchableOpacity style={styles.secondaryBtn} activeOpacity={0.9}>
+                <Text style={styles.secondaryBtnText}>Request Advisor Consultation</Text>
+              </TouchableOpacity>
+            </View>
+          )}
         </View>
       </ScrollView>
     </View>
@@ -219,6 +250,17 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     color: '#6B7280',
     marginBottom: 16,
+  },
+
+  centered: {
+    paddingVertical: 60,
+    alignItems: 'center',
+  },
+
+  errorText: {
+    fontSize: 14,
+    color: '#EF4444',
+    textAlign: 'center',
   },
 
   outerCard: {
@@ -358,6 +400,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+
+  primaryBtnDisabled: {
+    opacity: 0.6,
   },
 
   primaryBtnText: {

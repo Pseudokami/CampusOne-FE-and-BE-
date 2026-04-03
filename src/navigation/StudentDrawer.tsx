@@ -2,6 +2,8 @@ import React from "react";
 import { createDrawerNavigator } from "@react-navigation/drawer";
 import StudentDrawerContent from "./StudentDrawerContent";
 import { StudentDrawerParamList } from "../types/navigation";
+import { CartProvider } from "../context/CartContext";
+import { NotificationsProvider } from "../context/NotificationsContext";
 
 // Core screens
 import DashboardScreen from "../screens/dashboard/DashboardScreen";
@@ -21,6 +23,7 @@ import RequirementChecklistScreen from "../screens/enrollment/RequirementCheckli
 
 // Subject flow + My courses + Notifications
 import SubjectSearchScreen from "../screens/dashboard/SubjectSearchScreen";
+import SubjectCartScreen from "../screens/dashboard/SubjectCartScreen";
 import MyCoursesScreen from "../screens/dashboard/MyCoursesScreen";
 import NotificationsScreen from "../screens/dashboard/NotificationsScreen";
 
@@ -37,56 +40,61 @@ const Drawer = createDrawerNavigator<StudentDrawerParamList>();
 
 export default function StudentDrawer() {
   return (
-    <Drawer.Navigator
-      drawerContent={(props) => <StudentDrawerContent {...props} />}
-      screenOptions={{
-        headerShown: false,
-        drawerType: "front",
-        drawerStyle: {
-          backgroundColor: "#0B0F14",
-          width: 260,
-        },
-        drawerPosition: "left",
-      }}
-    >
-      <Drawer.Screen name="Dashboard" component={DashboardScreen} />
+    <NotificationsProvider>
+      <CartProvider>
+      <Drawer.Navigator
+        drawerContent={(props) => <StudentDrawerContent {...props} />}
+        screenOptions={{
+          headerShown: false,
+          drawerType: "front",
+          drawerStyle: {
+            backgroundColor: "#0B0F14",
+            width: 260,
+          },
+          drawerPosition: "left",
+        }}
+      >
+        <Drawer.Screen name="Dashboard" component={DashboardScreen} />
 
-      <Drawer.Screen name="Subject Search" component={SubjectSearchScreen} />
-      <Drawer.Screen name="My Courses" component={MyCoursesScreen} />
-      <Drawer.Screen name="Notifications" component={NotificationsScreen} />
+        <Drawer.Screen name="Subject Search" component={SubjectSearchScreen} />
+        <Drawer.Screen name="Subject Cart" component={SubjectCartScreen} />
+        <Drawer.Screen name="My Courses" component={MyCoursesScreen} />
+        <Drawer.Screen name="Notifications" component={NotificationsScreen} />
 
-      <Drawer.Screen name="Profile" component={ProfileScreen} />
-      <Drawer.Screen name="Course Details" component={CourseDetailsScreen} />
-      <Drawer.Screen name="Evaluation" component={EvaluationScreen} />
+        <Drawer.Screen name="Profile" component={ProfileScreen} />
+        <Drawer.Screen name="Course Details" component={CourseDetailsScreen} />
+        <Drawer.Screen name="Evaluation" component={EvaluationScreen} />
 
-      <Drawer.Screen name="Online Enrollment" component={OnlineEnrollmentScreen} />
-      <Drawer.Screen
-        name="Regular Path Enrollment"
-        component={RegularPathEnrollmentScreen}
-      />
-      <Drawer.Screen
-        name="Irregular Path Enrollment"
-        component={IrregularPathEnrollmentScreen}
-      />
-      <Drawer.Screen name="Balance Payment" component={BalancePaymentScreen} />
-      <Drawer.Screen name="Advised Courses" component={AdvisedCoursesScreen} />
-      <Drawer.Screen name="Add/Drop Courses" component={AddDropCoursesScreen} />
-      <Drawer.Screen name="Deficiencies" component={DeficienciesScreen} />
-      <Drawer.Screen
-        name="Requirement Checklist"
-        component={RequirementChecklistScreen}
-      />
+        <Drawer.Screen name="Online Enrollment" component={OnlineEnrollmentScreen} />
+        <Drawer.Screen
+          name="Regular Path Enrollment"
+          component={RegularPathEnrollmentScreen}
+        />
+        <Drawer.Screen
+          name="Irregular Path Enrollment"
+          component={IrregularPathEnrollmentScreen}
+        />
+        <Drawer.Screen name="Balance Payment" component={BalancePaymentScreen} />
+        <Drawer.Screen name="Advised Courses" component={AdvisedCoursesScreen} />
+        <Drawer.Screen name="Add/Drop Courses" component={AddDropCoursesScreen} />
+        <Drawer.Screen name="Deficiencies" component={DeficienciesScreen} />
+        <Drawer.Screen
+          name="Requirement Checklist"
+          component={RequirementChecklistScreen}
+        />
 
-      <Drawer.Screen
-        name="View Semestral Grades"
-        component={ViewSemestralGradesScreen}
-      />
+        <Drawer.Screen
+          name="View Semestral Grades"
+          component={ViewSemestralGradesScreen}
+        />
 
-      <Drawer.Screen name="Graduation" component={GraduationScreen} />
+        <Drawer.Screen name="Graduation" component={GraduationScreen} />
 
-      <Drawer.Screen name="Help" component={HelpScreen} />
-      <Drawer.Screen name="Settings" component={SettingsScreen} />
-      <Drawer.Screen name="Logout" component={LogoutScreen} />
-    </Drawer.Navigator>
+        <Drawer.Screen name="Help" component={HelpScreen} />
+        <Drawer.Screen name="Settings" component={SettingsScreen} />
+        <Drawer.Screen name="Logout" component={LogoutScreen} />
+      </Drawer.Navigator>
+    </CartProvider>
+    </NotificationsProvider>
   );
 }

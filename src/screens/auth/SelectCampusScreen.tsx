@@ -99,8 +99,7 @@ export default function SelectCampusScreen({ navigation }: any) {
             activeOpacity={0.9}
             disabled={!proceedEnabled}
             onPress={() => {
-              // Navigate to Landing screen where user can choose Student Login, Apply Now, or Alumni
-              navigation.navigate("Landing");
+              navigation.navigate("Auth");
             }}
           >
             <Text style={styles.primaryText}>Continue</Text>

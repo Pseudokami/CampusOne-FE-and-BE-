@@ -5,19 +5,15 @@ import { Ionicons } from '@expo/vector-icons';
 import { theme } from '../../theme/colors';
 const colors = theme.colors;
 
+import TopBar from '../../components/TopBar';
+
 export default function AddDropCoursesScreen() {
   const nav = useNavigation<any>();
   const [uploadedFile, setUploadedFile] = useState<string | null>('Course_Request_Form.pdf');
 
   return (
     <View style={styles.page}>
-      <View style={styles.topBar}>
-        <TouchableOpacity onPress={() => nav.dispatch(DrawerActions.openDrawer())}>
-          <Ionicons name="menu" size={22} color="white" />
-        </TouchableOpacity>
-        <Text style={styles.topTitle}><Text style={styles.campusText}>CAMPUS</Text> Portal</Text>
-        <Ionicons name="notifications-outline" size={20} color="white" />
-      </View>
+      <TopBar />
 
       <ScrollView contentContainerStyle={{ paddingBottom: 30 }}>
         <View style={styles.card}>

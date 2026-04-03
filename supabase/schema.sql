@@ -4,6 +4,9 @@ create table if not exists public.profiles (
   email text unique,
   full_name text,
   campus text,
+  contact_number text,
+  address text,
+  date_of_birth date,
   created_at timestamptz default now()
 );
 

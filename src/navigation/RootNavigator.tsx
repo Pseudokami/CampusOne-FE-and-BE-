@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import SelectCampusScreen from '../screens/auth/SelectCampusScreen';
-import LandingScreen from '../screens/auth/LandingScreen';
 import AuthStack from './AuthStack';
 import StudentDrawer from './StudentDrawer';
 import ApplicantStack from './ApplicantStack';
@@ -12,7 +11,6 @@ import { supabase } from '../lib/supabase';
 
 export type RootStackParamList = {
   SelectCampus: undefined;
-  Landing: undefined;
   Auth: undefined;
   Student: undefined;
   Applicant: undefined;
@@ -118,7 +116,6 @@ export default function RootNavigator() {
       {!session ? (
         <>
           <Stack.Screen name="SelectCampus" component={SelectCampusScreen} />
-          <Stack.Screen name="Landing" component={LandingScreen} />
           <Stack.Screen name="Auth" component={AuthStack} />
           <Stack.Screen name="Applicant" component={ApplicantStack} />
           <Stack.Screen name="Alumni" component={AlumniScreen} />
@@ -130,7 +127,6 @@ export default function RootNavigator() {
           <Stack.Screen name="Alumni" component={AlumniScreen} />
           <Stack.Screen name="Auth" component={AuthStack} />
           <Stack.Screen name="SelectCampus" component={SelectCampusScreen} />
-          <Stack.Screen name="Landing" component={LandingScreen} />
         </>
       ) : role === 'student' || role === 'admin' ? (
         <>
@@ -139,12 +135,10 @@ export default function RootNavigator() {
           <Stack.Screen name="Alumni" component={AlumniScreen} />
           <Stack.Screen name="Auth" component={AuthStack} />
           <Stack.Screen name="SelectCampus" component={SelectCampusScreen} />
-          <Stack.Screen name="Landing" component={LandingScreen} />
         </>
       ) : (
         <>
           <Stack.Screen name="SelectCampus" component={SelectCampusScreen} />
-          <Stack.Screen name="Landing" component={LandingScreen} />
           <Stack.Screen name="Auth" component={AuthStack} />
           <Stack.Screen name="Applicant" component={ApplicantStack} />
           <Stack.Screen name="Alumni" component={AlumniScreen} />

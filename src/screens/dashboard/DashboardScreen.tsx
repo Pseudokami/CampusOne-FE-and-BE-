@@ -7,14 +7,39 @@ const colors = theme.colors;
 import { getFontStyle, themeFont } from "../../theme/fonts";
 import Card from "../../components/Card";
 import { useAuth } from "../../context/AuthContext";
+import { useNotifications } from "../../context/NotificationsContext";
+import { supabase } from "../../lib/supabase";
 
 export default function DashboardScreen() {
   const nav = useNavigation<any>();
   const { profile } = useAuth();
+  const { unreadCount } = useNotifications();
   const [pressedBtn, setPressedBtn] = React.useState<string | null>(null);
+  const [enrolledCourses, setEnrolledCourses] = React.useState(0);
+  const [enrolledUnits, setEnrolledUnits] = React.useState(0);
+
   const firstName = profile?.full_name?.trim().split(' ')[0] ?? 'there';
   const lastName = profile?.full_name?.trim().split(' ').slice(-1)[0] ?? '';
   const displayName = lastName ? `${firstName} ${lastName}` : firstName;
+
+  React.useEffect(() => {
+    if (!profile?.studentAccountId) return;
+    const fetchStats = async () => {
+      const { data } = await supabase
+        .from('class_enrollments')
+        .select('id, class_assignments(subject_id, subjects(units))')
+        .eq('student_id', profile.studentAccountId)
+        .eq('enrollment_status', 'enrolled');
+      if (data) {
+        setEnrolledCourses(data.length);
+        const units = data.reduce((sum: number, row: any) => {
+          return sum + (row.class_assignments?.subjects?.units ?? 0);
+        }, 0);
+        setEnrolledUnits(units);
+      }
+    };
+    fetchStats();
+  }, [profile?.studentAccountId]);
 
   return (
     <View style={styles.page}>
@@ -36,9 +61,11 @@ export default function DashboardScreen() {
           <View style={{ width: 14 }} />
           <TouchableOpacity onPress={() => nav.navigate("Notifications")}>
             <Ionicons name="notifications" size={18} color="white" />
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>3</Text>
-            </View>
+            {unreadCount > 0 && (
+              <View style={styles.badge}>
+                <Text style={styles.badgeText}>{unreadCount}</Text>
+              </View>
+            )}
           </TouchableOpacity>
           <View style={{ width: 14 }} />
           <TouchableOpacity onPress={() => nav.navigate("SubjectCartScreen")}>
@@ -55,8 +82,8 @@ export default function DashboardScreen() {
         <View style={styles.grid}>
           <StatCard icon="albums-outline" value="0" label="Subjects in Cart" iconColor={colors.primary} />
           <StatCard icon="calendar-outline" value="0" label="Cart Units" iconColor="#3B82F6" />
-          <StatCard icon="time-outline" value="0" label="Enrolled Courses" iconColor="#22C55E" />
-          <StatCard icon="trending-up-outline" value="0" label="Enrolled Units" iconColor="#8B5CF6" />
+          <StatCard icon="time-outline" value={String(enrolledCourses)} label="Enrolled Courses" iconColor="#22C55E" />
+          <StatCard icon="trending-up-outline" value={String(enrolledUnits)} label="Enrolled Units" iconColor="#8B5CF6" />
         </View>
 
         {/* Enrollment Status */}
@@ -65,7 +92,7 @@ export default function DashboardScreen() {
           <StatusRow left="Current Semester" right="Spring 2026" rightColor="#FFFFFF" />
           <StatusRow left="Enrollment Period" right="Open" rightColor="#22C55E" />
           <StatusRow left="Cart Units" right="0 / 24" rightColor="#F59E0B" />
-          <StatusRow left="Enrolled Units" right="0" rightColor="#3B82F6" />
+          <StatusRow left="Enrolled Units" right={String(enrolledUnits)} rightColor="#3B82F6" />
         </Card>
 
         {/* Quick actions */}

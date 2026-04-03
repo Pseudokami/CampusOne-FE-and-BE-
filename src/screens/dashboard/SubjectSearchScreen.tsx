@@ -1,36 +1,97 @@
-import React, { useMemo, useState } from "react";
-import { View, Text, StyleSheet, TouchableOpacity, TextInput, FlatList } from "react-native";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  TextInput,
+  FlatList,
+  ActivityIndicator,
+  Alert,
+} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation, DrawerActions } from "@react-navigation/native";
 import { colors } from "../../theme/colors";
 import Card from "../../components/Card";
-
-type Subject = {
-  id: string;
-  title: string;
-  code: string;
-  day: string;
-  time: string;
-  prof: string;
-  slots: string;
-  units: number;
-};
-
-const MOCK: Subject[] = [
-  { id: "1", title: "Software Engineering 2", code: "CS401", day: "Mon", time: "1:00 PM", prof: "Prof. Smith", slots: "15 / 40 slots available", units: 3 },
-  { id: "2", title: "Software Engineering 1", code: "CS201", day: "Thu", time: "2:00 PM", prof: "Dr. Brown", slots: "12 / 40 slots available", units: 3 },
-  { id: "3", title: "Statistics Essentials for Analytics", code: "MATH301", day: "Tue", time: "9:00 AM", prof: "Dr. Johnson", slots: "8 / 35 slots available", units: 3 },
-];
+import { resolveTerm } from "../../utils/termResolver";
+import { fetchOfferings, isEnrollmentError, SubjectOffering } from "../../api/enrollment";
+import { useCart } from "../../context/CartContext";
+import { supabase } from "../../lib/supabase";
 
 export default function SubjectSearchScreen() {
   const nav = useNavigation<any>();
   const [q, setQ] = useState("");
+  const [offerings, setOfferings] = useState<SubjectOffering[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const { addItem, hasItem } = useCart();
+  const termRef = useRef<{ schoolYear: string; term: string } | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      setLoading(true);
+      setError(null);
+
+      const termResult = resolveTerm();
+      if ("code" in termResult) {
+        if (!cancelled) {
+          setError(termResult.message);
+          setLoading(false);
+        }
+        return;
+      }
+
+      const { schoolYear, term } = termResult;
+      termRef.current = { schoolYear, term };
+      const result = await fetchOfferings(schoolYear, term);
+
+      if (cancelled) return;
+
+      if (isEnrollmentError(result)) {
+        setError(result.message);
+        Alert.alert("Error", result.message);
+      } else {
+        setOfferings(result);
+      }
+      setLoading(false);
+    }
+
+    load();
+    return () => { cancelled = true; };
+  }, []);
+
+  // Realtime subscription: update slots_taken within ~2 seconds of any enrollment
+  useEffect(() => {
+    const channel = supabase
+      .channel('subject_offerings_slots')
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'subject_offerings' },
+        (payload) => {
+          const updated = payload.new as { id: string; slots_taken: number; slots_total: number };
+          setOfferings((prev) =>
+            prev.map((o) =>
+              o.id === updated.id
+                ? { ...o, slotsTaken: updated.slots_taken, isFull: updated.slots_taken >= updated.slots_total }
+                : o
+            )
+          );
+        }
+      )
+      .subscribe();
+
+    return () => { supabase.removeChannel(channel); };
+  }, []);
 
   const data = useMemo(() => {
     const s = q.trim().toLowerCase();
-    if (!s) return MOCK;
-    return MOCK.filter((x) => (x.title + x.code + x.prof).toLowerCase().includes(s));
-  }, [q]);
+    if (!s) return offerings;
+    return offerings.filter(
+      (x) => (x.subjectTitle + x.subjectCode + (x.instructor ?? "")).toLowerCase().includes(s)
+    );
+  }, [q, offerings]);
 
   return (
     <View style={styles.page}>
@@ -56,7 +117,7 @@ export default function SubjectSearchScreen() {
         </View>
       </View>
 
-      <View style={{ padding: 14 }}>
+      <View style={{ padding: 14, flex: 1 }}>
         <Card>
           <Text style={styles.h1}>Welcome Username</Text>
           <Text style={styles.sub}>Find and enroll in your subjects</Text>
@@ -80,51 +141,103 @@ export default function SubjectSearchScreen() {
 
           <View style={styles.sectionHead}>
             <Text style={styles.sectionTitle}>Available Subjects</Text>
-            <Text style={styles.sectionMeta}>{data.length} results</Text>
+            <Text style={styles.sectionMeta}>{loading ? "…" : `${data.length} results`}</Text>
           </View>
         </Card>
 
-        <FlatList
-          data={data}
-          keyExtractor={(x) => x.id}
-          contentContainerStyle={{ paddingTop: 10, paddingBottom: 30 }}
-          renderItem={({ item }) => <SubjectCard item={item} />}
-        />
+        {loading ? (
+          <View style={styles.centered}>
+            <ActivityIndicator size="large" color={colors.primary} />
+          </View>
+        ) : error ? (
+          <View style={styles.centered}>
+            <Text style={styles.errorText}>{error}</Text>
+          </View>
+        ) : (
+          <FlatList
+            data={data}
+            keyExtractor={(x) => x.id}
+            contentContainerStyle={{ paddingTop: 10, paddingBottom: 30 }}
+            renderItem={({ item }) => (
+              <SubjectCard
+                item={item}
+                inCart={hasItem(item.id)}
+                onAdd={() => {
+                  const result = addItem({
+                    offeringId: item.id,
+                    subjectCode: item.subjectCode,
+                    subjectTitle: item.subjectTitle,
+                    units: item.units,
+                    schedule: item.schedule,
+                    instructor: item.instructor,
+                    section: item.section,
+                  });
+                  if (!result.success && result.error) {
+                    Alert.alert("Cannot Add", result.error);
+                  }
+                }}
+              />
+            )}
+          />
+        )}
       </View>
     </View>
   );
 }
 
-function SubjectCard({ item }: { item: Subject }) {
+type SubjectCardProps = {
+  item: SubjectOffering;
+  inCart: boolean;
+  onAdd: () => void;
+};
+
+function SubjectCard({ item, inCart, onAdd }: SubjectCardProps) {
+  const slotsAvailable = item.slotsTotal - item.slotsTaken;
+  const slotsLabel = `${slotsAvailable} / ${item.slotsTotal} slots available`;
+
   return (
     <Card style={{ marginBottom: 10 }}>
       <View style={styles.subjectTop}>
         <View style={{ flex: 1 }}>
-          <Text style={styles.subjectTitle}>{item.title}</Text>
-          <Text style={styles.subjectCode}>{item.code}</Text>
+          <Text style={styles.subjectTitle}>{item.subjectTitle}</Text>
+          <Text style={styles.subjectCode}>{item.subjectCode}</Text>
 
-          <View style={styles.metaRow}>
-            <Ionicons name="calendar-outline" size={14} color="#6B7280" />
-            <Text style={styles.metaText}>{item.day}</Text>
+          {item.schedule ? (
+            <View style={styles.metaRow}>
+              <Ionicons name="calendar-outline" size={14} color="#6B7280" />
+              <Text style={styles.metaText}>{item.schedule}</Text>
+            </View>
+          ) : null}
 
-            <Ionicons name="time-outline" size={14} color="#6B7280" style={{ marginLeft: 10 }} />
-            <Text style={styles.metaText}>{item.time}</Text>
-          </View>
-
-          <View style={styles.metaRow}>
-            <Ionicons name="person-outline" size={14} color="#6B7280" />
-            <Text style={styles.metaText}>{item.prof}</Text>
-          </View>
+          {item.instructor ? (
+            <View style={styles.metaRow}>
+              <Ionicons name="person-outline" size={14} color="#6B7280" />
+              <Text style={styles.metaText}>{item.instructor}</Text>
+            </View>
+          ) : null}
 
           <View style={styles.metaRow}>
             <Ionicons name="people-outline" size={14} color="#6B7280" />
-            <Text style={styles.metaText}>{item.slots}</Text>
+            <Text style={styles.metaText}>{slotsLabel}</Text>
           </View>
         </View>
 
         <View style={{ alignItems: "flex-end", justifyContent: "space-between" }}>
-          <TouchableOpacity style={styles.addBtn} activeOpacity={0.9}>
-            <Ionicons name="add" size={18} color="#111827" />
+          <TouchableOpacity
+            style={[
+              styles.addBtn,
+              item.isFull && styles.addBtnDisabled,
+              inCart && styles.addBtnAdded,
+            ]}
+            activeOpacity={0.9}
+            onPress={onAdd}
+            disabled={item.isFull || inCart}
+          >
+            {inCart ? (
+              <Ionicons name="checkmark" size={18} color="#FFFFFF" />
+            ) : (
+              <Ionicons name="add" size={18} color={item.isFull ? "#9CA3AF" : "#111827"} />
+            )}
           </TouchableOpacity>
           <Text style={styles.units}>{item.units}</Text>
         </View>
@@ -197,6 +310,9 @@ const styles = StyleSheet.create({
   sectionTitle: { fontWeight: "900", color: "#111827" },
   sectionMeta: { color: "#6B7280", fontSize: 12.5 },
 
+  centered: { flex: 1, alignItems: "center", justifyContent: "center", paddingTop: 40 },
+  errorText: { color: "#EF4444", textAlign: "center", fontSize: 13 },
+
   subjectTop: { flexDirection: "row", gap: 10 },
   subjectTitle: { fontWeight: "900", color: "#111827" },
   subjectCode: { color: "#6B7280", marginTop: 2, fontSize: 12.2 },
@@ -212,7 +328,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  addBtnDisabled: {
+    backgroundColor: "#E5E7EB",
+  },
+  addBtnAdded: {
+    backgroundColor: "#22C55E",
+  },
   units: { fontWeight: "900", color: "#111827", fontSize: 14 },
   unitsLabel: { color: "#6B7280", fontSize: 12.2, marginTop: 6 },
 });
-

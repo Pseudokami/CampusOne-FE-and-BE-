@@ -1,180 +1,160 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  Modal,
-  Pressable,
+  ActivityIndicator,
+  Alert,
 } from 'react-native';
 import { useNavigation, DrawerActions } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '../../theme/colors';
-import { mockStudent } from '../../data/mockStudent';
+import { useAuth } from '../../context/AuthContext';
+import { resolveTerm } from '../../utils/termResolver';
+import {
+  fetchStudent,
+  fetchEnrollmentStatus,
+  isEnrollmentError,
+  type EnrollmentStatus,
+  type StudentRecord,
+} from '../../api/enrollment';
 
 const colors = theme.colors;
 
+import TopBar from '../../components/TopBar';
+
 export default function OnlineEnrollmentScreen() {
   const nav = useNavigation<any>();
-  const [term, setTerm] = useState('Select Term');
-  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const { user } = useAuth();
 
-  const studentStatus = mockStudent.status;
+  const [loading, setLoading] = useState(true);
+  const [student, setStudent] = useState<StudentRecord | null>(null);
+  const [enrollment, setEnrollment] = useState<EnrollmentStatus | null>(null);
+  const [schoolYear, setSchoolYear] = useState('');
+  const [term, setTerm] = useState('');
 
-  const terms = useMemo(() => {
-    if (studentStatus === 'regular') {
-      return [
-        'AY 2026-2027 - First Semester',
-        'AY 2026-2027 - Second Semester',
-      ];
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      setLoading(true);
+      const termResult = resolveTerm();
+      if ('code' in termResult) {
+        Alert.alert('Error', termResult.message);
+        setLoading(false);
+        return;
+      }
+      const { schoolYear: sy, term: t } = termResult;
+      if (!cancelled) { setSchoolYear(sy); setTerm(t); }
+
+      if (!user?.id) {
+        Alert.alert('Error', 'No authenticated user found.');
+        setLoading(false);
+        return;
+      }
+      const studentResult = await fetchStudent(user.id);
+      if (isEnrollmentError(studentResult)) {
+        if (!cancelled) { Alert.alert('Error', studentResult.message); setLoading(false); }
+        return;
+      }
+      if (!cancelled) setStudent(studentResult);
+
+      const statusResult = await fetchEnrollmentStatus(studentResult.id, sy, t);
+      if (isEnrollmentError(statusResult)) {
+        if (!cancelled) { Alert.alert('Error', statusResult.message); setLoading(false); }
+        return;
+      }
+      if (!cancelled) { setEnrollment(statusResult); setLoading(false); }
     }
-
-    return [
-      'AY 2026-2027 - First Semester',
-      'AY 2026-2027 - Second Semester',
-      'AY 2026-2027 - Summer',
-    ];
-  }, [studentStatus]);
+    load();
+    return () => { cancelled = true; };
+  }, [user?.id]);
 
   const handleProceed = () => {
-    if (term === 'Select Term') return;
-
-    if (studentStatus === 'regular') {
-      nav.navigate('Regular Path Enrollment');
+    if (!student) return;
+    const params = { schoolYear, term };
+    if (student.status === 'regular') {
+      nav.navigate('Regular Path Enrollment', params);
     } else {
-      nav.navigate('Irregular Path Enrollment');
+      nav.navigate('Irregular Path Enrollment', params);
     }
-  };
-
-  const selectTerm = (value: string) => {
-    setTerm(value);
-    setDropdownOpen(false);
   };
 
   return (
     <View style={styles.page}>
-      <View style={styles.topBar}>
-        <TouchableOpacity onPress={() => nav.dispatch(DrawerActions.openDrawer())}>
-          <Ionicons name="menu" size={22} color="white" />
-        </TouchableOpacity>
-
-        <Text style={styles.topTitle}>
-          <Text style={styles.campusText}>CAMPUS</Text> Portal
-        </Text>
-
-        <Ionicons name="notifications-outline" size={20} color="white" />
-      </View>
+      <TopBar />
 
       <ScrollView contentContainerStyle={{ paddingBottom: 30 }}>
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>Online Enrollment</Text>
           <View style={styles.orangeLine} />
 
-          <Text style={styles.subHeader}>Student Details</Text>
-          <View style={styles.infoBox}>
-            <Row label="Student Name" value={mockStudent.name} />
-            <Row label="Student Number" value={mockStudent.studentNumber} />
-            <Row label="Program" value={mockStudent.program} />
-            <Row label="Current School Year" value={mockStudent.schoolYear} />
-            <Row
-              label="Status"
-              value={studentStatus === 'regular' ? 'Regular' : 'Irregular'}
-              isLast
-            />
-          </View>
+          {loading ? (
+            <View style={styles.loadingBox}>
+              <ActivityIndicator size="large" color={colors.primary} />
+              <Text style={styles.loadingText}>Loading enrollment info…</Text>
+            </View>
+          ) : (
+            <>
+              <Text style={styles.subHeader}>Student Details</Text>
+              <View style={styles.infoBox}>
+                <Row label="Student Name" value={student ? `${student.firstName ?? ''} ${student.lastName ?? ''}`.trim() : '—'} />
+                <Row label="Student Number" value={student?.studentNumber ?? '—'} />
+                <Row label="Program" value={student?.program ?? '—'} />
+                <Row label="School Year" value={schoolYear} />
+                <Row label="Term" value={term} />
+                <Row label="Status" value={student?.status === 'regular' ? 'Regular' : 'Irregular'} isLast />
+              </View>
 
-          <View style={styles.noteBox}>
-            <Text style={styles.noteText}>
-              You are eligible to enroll for the upcoming academic year. Please
-              select Academic Year and term to proceed.
-            </Text>
-          </View>
-
-          <Text style={styles.label}>Select Academic Year and Term</Text>
-          <TouchableOpacity
-            style={styles.dropdown}
-            activeOpacity={0.85}
-            onPress={() => setDropdownOpen(true)}
-          >
-            <Text
-              style={[
-                styles.dropdownText,
-                term === 'Select Term' && { color: '#9CA3AF' },
-              ]}
-            >
-              {term}
-            </Text>
-            <Ionicons name="chevron-down" size={16} color="#6B7280" />
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[
-              styles.primaryBtn,
-              term === 'Select Term' && styles.primaryBtnDisabled,
-            ]}
-            activeOpacity={0.9}
-            onPress={handleProceed}
-            disabled={term === 'Select Term'}
-          >
-            <Text style={styles.primaryText}>Proceed to Enrollment</Text>
-          </TouchableOpacity>
+              {enrollment ? (
+                <EnrollmentBanner enrollment={enrollment} />
+              ) : (
+                <>
+                  <View style={styles.noteBox}>
+                    <Text style={styles.noteText}>
+                      You are eligible to enroll for the upcoming academic year. Tap below to proceed.
+                    </Text>
+                  </View>
+                  <TouchableOpacity style={styles.primaryBtn} activeOpacity={0.9} onPress={handleProceed} disabled={!student}>
+                    <Text style={styles.primaryText}>Proceed to Enrollment</Text>
+                  </TouchableOpacity>
+                </>
+              )}
+            </>
+          )}
         </View>
       </ScrollView>
-
-      <Modal
-        visible={dropdownOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setDropdownOpen(false)}
-      >
-        <Pressable style={styles.modalOverlay} onPress={() => setDropdownOpen(false)}>
-          <Pressable style={styles.dropdownModalCard}>
-            <Text style={styles.dropdownModalTitle}>Select Academic Year and Term</Text>
-
-            {terms.map((item) => {
-              const isSelected = term === item;
-
-              return (
-                <TouchableOpacity
-                  key={item}
-                  style={[
-                    styles.dropdownItem,
-                    isSelected && styles.dropdownItemSelected,
-                  ]}
-                  onPress={() => selectTerm(item)}
-                >
-                  <Text
-                    style={[
-                      styles.dropdownItemText,
-                      isSelected && styles.dropdownItemTextSelected,
-                    ]}
-                  >
-                    {item}
-                  </Text>
-
-                  {isSelected ? (
-                    <Ionicons name="checkmark-circle" size={18} color={colors.primary} />
-                  ) : null}
-                </TouchableOpacity>
-              );
-            })}
-          </Pressable>
-        </Pressable>
-      </Modal>
     </View>
   );
 }
 
-function Row({
-  label,
-  value,
-  isLast,
-}: {
-  label: string;
-  value: string;
-  isLast?: boolean;
-}) {
+function EnrollmentBanner({ enrollment }: { enrollment: EnrollmentStatus }) {
+  return (
+    <View style={styles.bannerBox}>
+      <View style={styles.bannerHeader}>
+        <Ionicons name="checkmark-circle" size={20} color="#16A34A" />
+        <Text style={styles.bannerTitle}>Already Enrolled</Text>
+      </View>
+      <Text style={styles.bannerMeta}>Status: <Text style={styles.bannerBold}>{enrollment.status}</Text></Text>
+      <Text style={styles.bannerMeta}>{enrollment.schoolYear} — {enrollment.term}</Text>
+      <Text style={styles.bannerMeta}>Total Units: <Text style={styles.bannerBold}>{enrollment.totalUnits}</Text></Text>
+      {enrollment.items.length > 0 && (
+        <>
+          <Text style={styles.subjectsLabel}>Enrolled Subjects</Text>
+          {enrollment.items.map((item) => (
+            <View key={item.offeringId} style={styles.subjectRow}>
+              <Text style={styles.subjectCode}>{item.subjectCode}</Text>
+              <Text style={styles.subjectTitle}>{item.subjectTitle}</Text>
+            </View>
+          ))}
+        </>
+      )}
+    </View>
+  );
+}
+
+function Row({ label, value, isLast }: { label: string; value: string; isLast?: boolean }) {
   return (
     <View style={[styles.row, isLast && styles.rowLast]}>
       <Text style={styles.rowL}>{label}</Text>
@@ -185,192 +165,31 @@ function Row({
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: '#E5E7EB' },
-
-  topBar: {
-    height: 56,
-    backgroundColor: '#0B0F14',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 14,
-  },
-
+  topBar: { height: 56, backgroundColor: '#0B0F14', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14 },
   topTitle: { color: 'white', fontWeight: '800', letterSpacing: 0.3 },
   campusText: { color: colors.primary },
-
-  card: {
-    backgroundColor: '#FFFFFF',
-    margin: 14,
-    borderRadius: 14,
-    padding: 14,
-    shadowColor: '#000',
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 4,
-  },
-
+  card: { backgroundColor: '#FFFFFF', margin: 14, borderRadius: 14, padding: 14, shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 10, shadowOffset: { width: 0, height: 6 }, elevation: 4 },
   sectionTitle: { fontSize: 17, fontWeight: '600', color: '#111827' },
-
-  orangeLine: {
-    height: 6,
-    width: 110,
-    backgroundColor: colors.primary,
-    borderRadius: 999,
-    marginTop: 8,
-  },
-
-  subHeader: {
-    marginTop: 12,
-    color: '#000000',
-    fontWeight: '600',
-    fontSize: 13,
-  },
-
-  infoBox: {
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    borderRadius: 10,
-    marginTop: 10,
-    overflow: 'hidden',
-    backgroundColor: '#FFFFFF',
-  },
-
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 14,
-    paddingHorizontal: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
-  },
-
-  rowLast: {
-    borderBottomWidth: 0,
-  },
-
-  rowL: {
-    color: '#757575',
-    fontSize: 12.5,
-    fontWeight: '500',
-  },
-
-  rowR: {
-    color: '#111827',
-    fontSize: 12.5,
-    fontWeight: '600',
-  },
-
-  noteBox: {
-    backgroundColor: '#EFF6FF',
-    borderRadius: 10,
-    padding: 10,
-    marginTop: 10,
-  },
-
-  noteText: {
-    fontSize: 12.2,
-    color: '#1F2937',
-  },
-
-  label: {
-    marginTop: 12,
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#111827',
-  },
-
-  dropdown: {
-    marginTop: 8,
-    height: 44,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    backgroundColor: '#F9FAFB',
-    paddingHorizontal: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-
-  dropdownText: {
-    color: '#111827',
-    fontSize: 12.8,
-    fontWeight: '500',
-    flex: 1,
-    paddingRight: 12,
-  },
-
-  primaryBtn: {
-    marginTop: 12,
-    height: 44,
-    borderRadius: 10,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  primaryBtnDisabled: {
-    opacity: 0.45,
-  },
-
-  primaryText: {
-    fontWeight: '600',
-    color: '#fcfcfc',
-  },
-
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.22)',
-    justifyContent: 'center',
-    paddingHorizontal: 20,
-  },
-
-  dropdownModalCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    paddingVertical: 12,
-    paddingHorizontal: 12,
-    shadowColor: '#000',
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 6,
-  },
-
-  dropdownModalTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#111827',
-    paddingHorizontal: 6,
-    paddingBottom: 8,
-  },
-
-  dropdownItem: {
-    minHeight: 46,
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 4,
-  },
-
-  dropdownItemSelected: {
-    backgroundColor: '#FFF7ED',
-  },
-
-  dropdownItemText: {
-    flex: 1,
-    color: '#111827',
-    fontSize: 13,
-    fontWeight: '500',
-    paddingRight: 10,
-  },
-
-  dropdownItemTextSelected: {
-    color: '#111827',
-    fontWeight: '600',
-  },
+  orangeLine: { height: 6, width: 110, backgroundColor: colors.primary, borderRadius: 999, marginTop: 8 },
+  loadingBox: { alignItems: 'center', paddingVertical: 40, gap: 12 },
+  loadingText: { color: '#6B7280', fontSize: 13 },
+  subHeader: { marginTop: 12, color: '#000000', fontWeight: '600', fontSize: 13 },
+  infoBox: { borderWidth: 1, borderColor: '#E5E7EB', borderRadius: 10, marginTop: 10, overflow: 'hidden', backgroundColor: '#FFFFFF' },
+  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 14, paddingHorizontal: 12, borderBottomWidth: 1, borderBottomColor: '#E5E7EB' },
+  rowLast: { borderBottomWidth: 0 },
+  rowL: { color: '#757575', fontSize: 12.5, fontWeight: '500' },
+  rowR: { color: '#111827', fontSize: 12.5, fontWeight: '600' },
+  noteBox: { backgroundColor: '#EFF6FF', borderRadius: 10, padding: 10, marginTop: 10 },
+  noteText: { fontSize: 12.2, color: '#1F2937' },
+  primaryBtn: { marginTop: 12, height: 44, borderRadius: 10, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  primaryText: { fontWeight: '600', color: '#fcfcfc' },
+  bannerBox: { marginTop: 14, borderRadius: 12, borderWidth: 1, borderColor: '#BBF7D0', backgroundColor: '#F0FDF4', padding: 14 },
+  bannerHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 },
+  bannerTitle: { fontSize: 14, fontWeight: '700', color: '#15803D' },
+  bannerMeta: { fontSize: 12.5, color: '#374151', marginBottom: 2 },
+  bannerBold: { fontWeight: '700' },
+  subjectsLabel: { marginTop: 10, marginBottom: 4, fontSize: 12.5, fontWeight: '600', color: '#111827' },
+  subjectRow: { flexDirection: 'row', gap: 8, paddingVertical: 5, borderTopWidth: 1, borderTopColor: '#D1FAE5' },
+  subjectCode: { fontSize: 12, fontWeight: '700', color: '#065F46', minWidth: 70 },
+  subjectTitle: { flex: 1, fontSize: 12, color: '#374151' },
 });

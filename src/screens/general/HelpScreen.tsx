@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { theme } from '../../theme/colors';
 const colors = theme.colors;
 import Card from '../../components/Card';
+import TopBar from '../../components/TopBar';
 
 const supportItems = [
   { icon: 'mail-outline', title: 'Email Support', desc: 'support@university.edu.ph', color: '#F59E0B' },
@@ -16,11 +17,7 @@ export default function HelpScreen() {
   const nav = useNavigation<any>();
   return (
     <View style={styles.page}>
-      <View style={styles.topBar}>
-        <TouchableOpacity onPress={() => nav.dispatch(DrawerActions.openDrawer())}><Ionicons name="menu" size={22} color="white" /></TouchableOpacity>
-        <Text style={styles.topTitle}><Text style={styles.campusText}>CAMPUS</Text> Portal</Text>
-        <Ionicons name="notifications-outline" size={20} color="white" />
-      </View>
+      <TopBar />
       <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
         <Card style={styles.card}>
           <Text style={styles.title}>Help & Support</Text>

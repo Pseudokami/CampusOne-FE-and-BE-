@@ -25,23 +25,15 @@ const deficiencyItems = [
   },
 ];
 
+import TopBar from '../../components/TopBar';
+
 export default function DeficienciesScreen() {
   const nav = useNavigation<any>();
   const studentStatus: StudentStatus = mockStudent.status;
 
   return (
     <View style={styles.page}>
-      <View style={styles.topBar}>
-        <TouchableOpacity onPress={() => nav.dispatch(DrawerActions.openDrawer())}>
-          <Ionicons name="menu" size={22} color="white" />
-        </TouchableOpacity>
-
-        <Text style={styles.topTitle}>
-          <Text style={styles.campusText}>CAMPUS</Text> Portal
-        </Text>
-
-        <Ionicons name="notifications-outline" size={20} color="white" />
-      </View>
+      <TopBar />
 
       <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 30 }}>
         <View style={styles.card}>

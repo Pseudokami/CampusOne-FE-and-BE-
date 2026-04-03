@@ -4,16 +4,13 @@ import { useNavigation, DrawerActions } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../../theme/colors';
 import Card from '../../components/Card';
+import TopBar from '../../components/TopBar';
 
 export default function GraduationScreen() {
   const nav = useNavigation<any>();
   return (
     <View style={styles.page}>
-      <View style={styles.topBar}>
-        <TouchableOpacity onPress={() => nav.dispatch(DrawerActions.openDrawer())}><Ionicons name="menu" size={22} color="white" /></TouchableOpacity>
-        <Text style={styles.topTitle}><Text style={styles.campusText}>CAMPUS</Text> Portal</Text>
-        <Ionicons name="notifications-outline" size={20} color="white" />
-      </View>
+      <TopBar />
       <Card style={styles.card}>
         <Ionicons name="school-outline" size={54} color={colors.primary} style={{ alignSelf: 'center' }} />
         <Text style={styles.title}>Graduation</Text>

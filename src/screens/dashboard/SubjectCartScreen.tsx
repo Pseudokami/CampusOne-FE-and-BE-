@@ -1,15 +1,76 @@
-import React, { useState } from "react";
-import { View, Text, StyleSheet, TouchableOpacity, Modal } from "react-native";
+import React, { useEffect, useState } from "react";
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  Modal,
+  Alert,
+  ActivityIndicator,
+} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import { theme } from "../../theme/colors";
-const colors = theme.colors;
 import Card from "../../components/Card";
+import { useCart } from "../../context/CartContext";
+import { useAuth } from "../../context/AuthContext";
+import {
+  fetchStudent,
+  submitEnrollment,
+  isEnrollmentError,
+} from "../../api/enrollment";
+import { resolveTerm, TermResult } from "../../utils/termResolver";
+
+const colors = theme.colors;
 
 export default function SubjectCartScreen() {
   const nav = useNavigation<any>();
-  const [hasItems] = useState(true);
+  const { items, totalUnits, removeItem, clearCart } = useCart();
+  const { user } = useAuth();
+
+  const [studentId, setStudentId] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!user) return;
+    fetchStudent(user.id).then((result) => {
+      if (!isEnrollmentError(result)) {
+        setStudentId(result.id);
+      }
+    });
+  }, [user]);
+
+  const handleSubmit = async () => {
+    if (!studentId || items.length === 0) return;
+
+    const termResult = resolveTerm();
+    if ("code" in termResult) {
+      Alert.alert("Error", termResult.message);
+      return;
+    }
+    const { schoolYear, term } = termResult as TermResult;
+
+    setSubmitting(true);
+    const result = await submitEnrollment(
+      studentId,
+      schoolYear,
+      term,
+      items.map((i) => i.offeringId),
+    );
+    setSubmitting(false);
+    setOpen(false);
+
+    if (isEnrollmentError(result)) {
+      Alert.alert("Enrollment Failed", result.message);
+    } else {
+      clearCart();
+      Alert.alert(
+        "Enrollment Submitted",
+        `Your enrollment has been submitted for review.\nEnrollment ID: ${result.enrollmentId}`,
+      );
+    }
+  };
 
   return (
     <View style={styles.page}>
@@ -30,45 +91,57 @@ export default function SubjectCartScreen() {
         <Text style={styles.h1}>Subject Cart</Text>
         <Text style={styles.sub}>Review your selected subjects before enrolling</Text>
 
-        {!hasItems ? (
+        {items.length === 0 ? (
           <Card style={styles.emptyCard}>
             <Ionicons name="cart-outline" size={40} color="#D1D5DB" />
             <Text style={styles.emptyTitle}>Your cart is empty</Text>
             <Text style={styles.emptySub}>Add subjects from the search page to get started</Text>
 
-            <TouchableOpacity style={styles.primaryBtn} activeOpacity={0.9}>
+            <TouchableOpacity
+              style={styles.primaryBtn}
+              activeOpacity={0.9}
+              onPress={() => nav.navigate("Subject Search")}
+            >
               <Text style={styles.primaryText}>Browse Subjects</Text>
             </TouchableOpacity>
           </Card>
         ) : (
           <>
-            <Card>
-              <View style={styles.rowBetween}>
-                <Text style={styles.courseTitle}>Software Engineering 2</Text>
-                <Ionicons name="close" size={18} color="#6B7280" />
-              </View>
-              <Text style={styles.courseCode}>CS401</Text>
+            {items.map((cartItem) => (
+              <Card key={cartItem.offeringId}>
+                <View style={styles.rowBetween}>
+                  <Text style={styles.courseTitle}>{cartItem.subjectTitle}</Text>
+                  <TouchableOpacity onPress={() => removeItem(cartItem.offeringId)}>
+                    <Ionicons name="close" size={18} color="#6B7280" />
+                  </TouchableOpacity>
+                </View>
+                <Text style={styles.courseCode}>{cartItem.subjectCode}</Text>
 
-              <View style={styles.metaRow}>
-                <Ionicons name="time-outline" size={14} color="#6B7280" />
-                <Text style={styles.metaText}>Mon 1:00 PM</Text>
-              </View>
-              <View style={styles.metaRow}>
-                <Ionicons name="person-outline" size={14} color="#6B7280" />
-                <Text style={styles.metaText}>Prof. Smith</Text>
-              </View>
+                {cartItem.schedule && (
+                  <View style={styles.metaRow}>
+                    <Ionicons name="time-outline" size={14} color="#6B7280" />
+                    <Text style={styles.metaText}>{cartItem.schedule}</Text>
+                  </View>
+                )}
+                {cartItem.instructor && (
+                  <View style={styles.metaRow}>
+                    <Ionicons name="person-outline" size={14} color="#6B7280" />
+                    <Text style={styles.metaText}>{cartItem.instructor}</Text>
+                  </View>
+                )}
 
-              <View style={styles.unitsRow}>
-                <Text style={styles.unitsLabel}>Units</Text>
-                <Text style={styles.unitsValue}>3</Text>
-              </View>
-            </Card>
+                <View style={styles.unitsRow}>
+                  <Text style={styles.unitsLabel}>Units</Text>
+                  <Text style={styles.unitsValue}>{cartItem.units}</Text>
+                </View>
+              </Card>
+            ))}
 
             <Card style={styles.summaryCard}>
               <Text style={styles.summaryTitle}>Enrollment Summary</Text>
 
-              <SumRow label="Total Subjects" value="1" />
-              <SumRow label="Total Units" value="3" valueAccent />
+              <SumRow label="Total Subjects" value={String(items.length)} />
+              <SumRow label="Total Units" value={String(totalUnits)} valueAccent />
 
               <View style={styles.limitRow}>
                 <Text style={styles.limitLabel}>Units Limit</Text>
@@ -82,7 +155,6 @@ export default function SubjectCartScreen() {
               </View>
             </Card>
 
-            {/* changed label */}
             <TouchableOpacity
               style={styles.submitBtn}
               activeOpacity={0.9}
@@ -94,20 +166,33 @@ export default function SubjectCartScreen() {
         )}
       </View>
 
-      {/* Modal updated */}
       <Modal visible={open} transparent animationType="fade">
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>Submit for Review</Text>
             <Text style={styles.modalSub}>
-              Are you sure you want to submit 1 subject (3 units)? This will send your enrollment for review.
+              Are you sure you want to submit {items.length} subject{items.length !== 1 ? "s" : ""} ({totalUnits} units)? This will send your enrollment for review.
             </Text>
 
-            <TouchableOpacity style={styles.modalPrimary} onPress={() => setOpen(false)} activeOpacity={0.9}>
-              <Text style={styles.modalPrimaryText}>Submit</Text>
+            <TouchableOpacity
+              style={[styles.modalPrimary, submitting && { opacity: 0.6 }]}
+              onPress={handleSubmit}
+              disabled={submitting}
+              activeOpacity={0.9}
+            >
+              {submitting ? (
+                <ActivityIndicator size="small" color="#111827" />
+              ) : (
+                <Text style={styles.modalPrimaryText}>Submit</Text>
+              )}
             </TouchableOpacity>
 
-            <TouchableOpacity style={styles.modalSecondary} onPress={() => setOpen(false)} activeOpacity={0.9}>
+            <TouchableOpacity
+              style={styles.modalSecondary}
+              onPress={() => setOpen(false)}
+              disabled={submitting}
+              activeOpacity={0.9}
+            >
               <Text style={styles.modalSecondaryText}>Cancel</Text>
             </TouchableOpacity>
           </View>
@@ -125,6 +210,7 @@ function SumRow({ label, value, valueAccent }: { label: string; value: string; v
     </View>
   );
 }
+
 function Bullet({ text }: { text: string }) {
   return (
     <View style={styles.bulletRow}>
@@ -166,7 +252,7 @@ const styles = StyleSheet.create({
   primaryText: { fontWeight: "900", color: "#111827" },
 
   rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  courseTitle: { fontWeight: "900", color: "#111827" },
+  courseTitle: { fontWeight: "900", color: "#111827", flex: 1, marginRight: 8 },
   courseCode: { color: "#6B7280", marginTop: 2, fontSize: 12.2 },
 
   metaRow: { flexDirection: "row", alignItems: "center", marginTop: 6 },
@@ -246,4 +332,3 @@ const styles = StyleSheet.create({
   },
   modalSecondaryText: { fontWeight: "900", color: "#111827" },
 });
-

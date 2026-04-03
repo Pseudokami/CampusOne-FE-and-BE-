@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-nati
 import { useNavigation, DrawerActions } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../../theme/colors';
+import { getFontStyle } from '../../theme/fonts';
 
 const requirements = [
   { name: 'Student ID Photo', submissionDate: 'March 10, 2026', status: 'Complete' },
@@ -15,6 +16,8 @@ const requirements = [
   { name: 'Scholarship Application Form', submissionDate: null, status: 'Locked' },
 ];
 
+import TopBar from '../../components/TopBar';
+
 export default function RequirementChecklistScreen() {
   const nav = useNavigation<any>();
   const completeCount = requirements.filter((r) => r.status === 'Complete').length;
@@ -22,13 +25,7 @@ export default function RequirementChecklistScreen() {
 
   return (
     <View style={styles.page}>
-      <View style={styles.topBar}>
-        <TouchableOpacity onPress={() => nav.dispatch(DrawerActions.openDrawer())}>
-          <Ionicons name="menu" size={22} color="white" />
-        </TouchableOpacity>
-        <Text style={styles.topTitle}><Text style={styles.campusText}>CAMPUS</Text> Portal</Text>
-        <Ionicons name="notifications-outline" size={20} color="white" />
-      </View>
+      <TopBar />
       <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
         <View style={styles.card}>
           <Text style={styles.title}>Requirement Checklist</Text>
@@ -72,18 +69,18 @@ function Status({ status }: { status: string }) {
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: '#E5E7EB' },
   topBar: { height: 56, backgroundColor: '#0B0F14', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14 },
-  topTitle: { color: 'white', fontWeight: '800' },
+  topTitle: { color: 'white', ...getFontStyle('semiBold') },
   campusText: { color: colors.primary },
   card: { backgroundColor: '#fff', marginHorizontal: 14, marginTop: 14, borderRadius: 14, padding: 14, elevation: 4 },
-  title: { fontSize: 18, fontWeight: '900', color: '#111827' },
-  progressLabel: { color: '#6B7280', marginTop: 8 },
+  title: { fontSize: 18, ...getFontStyle('semiBold'), color: '#111827' },
+  progressLabel: { color: '#6B7280', marginTop: 8, ...getFontStyle('semiBold') },
   progressBar: { height: 10, backgroundColor: '#E5E7EB', borderRadius: 999, marginTop: 12, overflow: 'hidden' },
   progressFill: { height: '100%', backgroundColor: '#22C55E' },
-  progressValue: { color: '#111827', fontWeight: '800', marginTop: 8 },
-  titleSmall: { fontSize: 16, fontWeight: '800', color: '#111827', marginBottom: 10 },
+  progressValue: { color: '#111827', ...getFontStyle('semiBold'), marginTop: 8 },
+  titleSmall: { fontSize: 16, ...getFontStyle('semiBold'), color: '#111827', marginBottom: 10 },
   reqRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, borderTopWidth: 1, borderTopColor: '#F3F4F6' },
-  reqName: { color: '#111827', fontWeight: '700' },
-  reqDate: { color: '#6B7280', marginTop: 4, fontSize: 12.5 },
+  reqName: { color: '#111827', ...getFontStyle('semiBold') },
+  reqDate: { color: '#6B7280', marginTop: 4, fontSize: 12.5, ...getFontStyle('semiBold') },
   badge: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 },
-  badgeText: { fontWeight: '800', fontSize: 12 },
+  badgeText: { ...getFontStyle('semiBold'), fontSize: 12 },
 });

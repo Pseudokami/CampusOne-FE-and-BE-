@@ -6,75 +6,78 @@ import {
   ScrollView,
   TouchableOpacity,
   useWindowDimensions,
+  ActivityIndicator,
 } from 'react-native';
-import { useNavigation, DrawerActions } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '../theme/colors';
-import { mockStudent, StudentStatus } from '../data/mockStudent';
+import { useAuth } from '../context/AuthContext';
+import { supabase } from '../lib/supabase';
+import { resolveTerm, TermResult } from '../utils/termResolver';
 
 const colors = theme.colors;
 
-const regularGrades = [
-  { code: 'CS 301', subject: 'Data Structures and Algorithms', units: 3, grade: '1.25', remarks: 'Passed' },
-  { code: 'CS 302', subject: 'Database Management Systems', units: 3, grade: '1.50', remarks: 'Passed' },
-  { code: 'CS 303', subject: 'Software Engineering', units: 3, grade: '1.00', remarks: 'Passed' },
-  { code: 'CS 304', subject: 'Computer Networks', units: 3, grade: '1.75', remarks: 'Passed' },
-  { code: 'MATH 301', subject: 'Discrete Mathematics', units: 3, grade: '1.50', remarks: 'Passed' },
-  { code: 'PE 3', subject: 'Physical Education 3', units: 2, grade: '1.25', remarks: 'Passed' },
-];
+import TopBar from '../components/TopBar';
 
-const irregularGrades = [
-  { code: 'CS 201', subject: 'Computer Programming 2', units: 3, grade: '5.00', remarks: 'Failed' },
-  { code: 'MATH 202', subject: 'Linear Algebra', units: 3, grade: 'INC', remarks: 'Incomplete' },
-  { code: 'CS 301', subject: 'Data Structures and Algorithms', units: 3, grade: '2.50', remarks: 'Passed' },
-  { code: 'ENG 101', subject: 'Communication Skills', units: 3, grade: '2.25', remarks: 'Passed' },
-  { code: 'PE 2', subject: 'Physical Education 2', units: 2, grade: '2.00', remarks: 'Passed' },
-];
+type GradeRow = {
+  code: string;
+  subject: string;
+  units: number;
+  grade: string;
+  remarks: string;
+};
 
 export default function ViewSemestralGradesScreen() {
   const nav = useNavigation<any>();
-  const studentStatus: StudentStatus = mockStudent.status;
+  const { profile } = useAuth();
   const { width } = useWindowDimensions();
   const compact = width < 390;
+  const [grades, setGrades] = React.useState<GradeRow[]>([]);
+  const [loading, setLoading] = React.useState(true);
 
-  const grades = studentStatus === 'regular' ? regularGrades : irregularGrades;
+  const termResult = resolveTerm();
+  const currentTerm = !('code' in termResult)
+    ? `${(termResult as TermResult).term}, AY ${(termResult as TermResult).schoolYear}`
+    : 'AY 2025-2026';
+
+  React.useEffect(() => {
+    if (!profile?.studentAccountId) { setLoading(false); return; }
+    const fetch = async () => {
+      const { data } = await supabase
+        .from('grades')
+        .select(`
+          final_grade, letter_grade, remarks,
+          class_enrollments (
+            class_assignments (
+              section,
+              subjects ( code, name, units )
+            )
+          )
+        `)
+        .eq('class_enrollments.student_id', profile.studentAccountId);
+
+      if (data) {
+        setGrades(data.map((row: any) => ({
+          code: row.class_enrollments?.class_assignments?.subjects?.code ?? '—',
+          subject: row.class_enrollments?.class_assignments?.subjects?.name ?? '—',
+          units: row.class_enrollments?.class_assignments?.subjects?.units ?? 0,
+          grade: row.final_grade != null ? String(row.final_grade) : row.letter_grade ?? '—',
+          remarks: row.remarks ?? '—',
+        })));
+      }
+      setLoading(false);
+    };
+    fetch();
+  }, [profile?.studentAccountId]);
+
   const totalUnitsThisSemester = grades.reduce((sum, item) => sum + item.units, 0);
-
-  const honorsData =
-    studentStatus === 'regular'
-      ? {
-          gwa: '1.38',
-          totalUnitsCompleted: '95',
-          thisSemester: '17',
-          honorTitle: 'Magna Cum Laude',
-          eligible: true,
-          message:
-            'You are currently eligible for Magna Cum Laude based on your cumulative GWA of 1.38. Continue maintaining your excellent academic performance!',
-        }
-      : {
-          gwa: '2.87',
-          totalUnitsCompleted: '63',
-          thisSemester: String(totalUnitsThisSemester),
-          honorTitle: 'Not Eligible',
-          eligible: false,
-          message:
-            'You are not currently eligible for Latin Honors due to failed or incomplete grades. Resolve academic deficiencies and improve your cumulative GWA.',
-        };
+  const gwa = grades.length > 0
+    ? (grades.reduce((s, g) => s + parseFloat(g.grade || '0'), 0) / grades.length).toFixed(2)
+    : '—';
 
   return (
     <View style={styles.page}>
-      <View style={styles.topBar}>
-        <TouchableOpacity onPress={() => nav.dispatch(DrawerActions.openDrawer())}>
-          <Ionicons name="menu" size={22} color="white" />
-        </TouchableOpacity>
-
-        <Text style={styles.topTitle}>
-          <Text style={styles.campusText}>CAMPUS</Text> Portal
-        </Text>
-
-        <Ionicons name="notifications-outline" size={20} color="white" />
-      </View>
-
+      <TopBar />
       <ScrollView contentContainerStyle={{ paddingBottom: 30 }}>
         <View style={styles.screenWrap}>
           <Text style={styles.pageTitle}>View Semestral Grades</Text>
@@ -84,30 +87,22 @@ export default function ViewSemestralGradesScreen() {
               <Ionicons name="ribbon-outline" size={20} color="#FFFFFF" />
               <Text style={styles.summaryHeaderText}>Student Summary</Text>
             </View>
-
             <View style={styles.summaryGrid}>
               <View style={styles.summaryCol}>
                 <Text style={styles.summaryLabel}>Student Name</Text>
-                <Text style={styles.summaryValue}>{mockStudent.name}</Text>
+                <Text style={styles.summaryValue}>{profile?.full_name ?? '—'}</Text>
               </View>
-
               <View style={styles.summaryCol}>
                 <Text style={styles.summaryLabel}>Program</Text>
-                <Text style={styles.summaryValue}>{mockStudent.program}</Text>
+                <Text style={styles.summaryValue}>{profile?.program ?? '—'}</Text>
               </View>
-
               <View style={styles.summaryCol}>
                 <Text style={styles.summaryLabel}>Year Level</Text>
-                <Text style={styles.summaryValue}>3rd Year</Text>
+                <Text style={styles.summaryValue}>—</Text>
               </View>
-
               <View style={styles.summaryCol}>
                 <Text style={styles.summaryLabel}>Semester</Text>
-                <Text style={styles.summaryValue}>
-                  {studentStatus === 'regular'
-                    ? 'Second Semester, AY 2025-2026'
-                    : 'Summer, AY 2025-2026'}
-                </Text>
+                <Text style={styles.summaryValue}>{currentTerm}</Text>
               </View>
             </View>
           </View>
@@ -115,197 +110,89 @@ export default function ViewSemestralGradesScreen() {
           <View style={styles.whiteCard}>
             <Text style={styles.cardTitle}>Semestral Grades</Text>
 
-            <View style={styles.tableHeader}>
-              <View style={styles.codeCol}>
-                <Text style={[styles.tableHeaderText, styles.leftHeaderText]}>
-                  Course Code
-                </Text>
-              </View>
-
-              <View style={styles.nameCol}>
-                <Text style={[styles.tableHeaderText, styles.leftHeaderText]}>
-                  Course Name
-                </Text>
-              </View>
-
-              <View style={styles.unitsCol}>
-                <Text style={[styles.tableHeaderText, styles.centerHeaderText]}>
-                  Units
-                </Text>
-              </View>
-
-              <View style={styles.gradeCol}>
-                <Text style={[styles.tableHeaderText, styles.centerHeaderText]}>
-                  Final Grade
-                </Text>
-              </View>
-
-              <View style={styles.remarksCol}>
-                <Text style={[styles.tableHeaderText, styles.centerHeaderText]}>
-                  Remarks
-                </Text>
-              </View>
-            </View>
-
-            {grades.map((item, index) => (
-              <View
-                key={`${item.code}-${index}`}
-                style={[
-                  styles.tableRow,
-                  index === grades.length - 1 && { borderBottomWidth: 1 },
-                ]}
-              >
-                <View style={styles.codeCol}>
-                  <Text style={[styles.tableCellText, styles.codeText]}>
-                    {item.code}
-                  </Text>
+            {loading ? (
+              <ActivityIndicator size="large" color={colors.primary} style={{ marginVertical: 30 }} />
+            ) : grades.length === 0 ? (
+              <Text style={{ textAlign: 'center', color: '#6B7280', paddingVertical: 20 }}>No grades available yet.</Text>
+            ) : (
+              <>
+                <View style={styles.tableHeader}>
+                  <View style={styles.codeCol}><Text style={[styles.tableHeaderText, styles.leftHeaderText]}>Code</Text></View>
+                  <View style={styles.nameCol}><Text style={[styles.tableHeaderText, styles.leftHeaderText]}>Subject</Text></View>
+                  <View style={styles.unitsCol}><Text style={[styles.tableHeaderText, styles.centerHeaderText]}>Units</Text></View>
+                  <View style={styles.gradeCol}><Text style={[styles.tableHeaderText, styles.centerHeaderText]}>Grade</Text></View>
+                  <View style={styles.remarksCol}><Text style={[styles.tableHeaderText, styles.centerHeaderText]}>Remarks</Text></View>
                 </View>
 
-                <View style={styles.nameCol}>
-                  <Text
-                    style={[styles.tableCellText, styles.subjectText]}
-                    numberOfLines={compact ? 2 : 1}
-                    ellipsizeMode="tail"
-                  >
-                    {item.subject}
-                  </Text>
-                </View>
-
-                <View style={styles.unitsCol}>
-                  <Text style={[styles.tableCellText, styles.centerCellText]}>
-                    {item.units}
-                  </Text>
-                </View>
-
-                <View style={styles.gradeCol}>
-                  <View
-                    style={[
-                      styles.gradeBadge,
-                      item.grade === '5.00'
-                        ? styles.gradeBadgeFailed
-                        : item.grade === 'INC'
-                        ? styles.gradeBadgeIncomplete
-                        : styles.gradeBadgePassed,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.gradeBadgeText,
-                        item.grade === '5.00'
-                          ? styles.gradeBadgeTextFailed
-                          : item.grade === 'INC'
-                          ? styles.gradeBadgeTextIncomplete
-                          : styles.gradeBadgeTextPassed,
-                      ]}
-                    >
-                      {item.grade}
-                    </Text>
+                {grades.map((item, index) => (
+                  <View key={index} style={[styles.tableRow, index === grades.length - 1 && { borderBottomWidth: 1 }]}>
+                    <View style={styles.codeCol}><Text style={[styles.tableCellText, styles.codeText]}>{item.code}</Text></View>
+                    <View style={styles.nameCol}><Text style={[styles.tableCellText, styles.subjectText]} numberOfLines={compact ? 2 : 1} ellipsizeMode="tail">{item.subject}</Text></View>
+                    <View style={styles.unitsCol}><Text style={[styles.tableCellText, styles.centerCellText]}>{item.units}</Text></View>
+                    <View style={styles.gradeCol}>
+                      <View style={[styles.gradeBadge, item.remarks === 'Failed' ? styles.gradeBadgeFailed : item.remarks === 'Incomplete' ? styles.gradeBadgeIncomplete : styles.gradeBadgePassed]}>
+                        <Text style={[styles.gradeBadgeText, item.remarks === 'Failed' ? styles.gradeBadgeTextFailed : item.remarks === 'Incomplete' ? styles.gradeBadgeTextIncomplete : styles.gradeBadgeTextPassed]}>{item.grade}</Text>
+                      </View>
+                    </View>
+                    <View style={styles.remarksCol}>
+                      <View style={[styles.remarksBadge, item.remarks === 'Passed' ? styles.remarksBadgePassed : item.remarks === 'Failed' ? styles.remarksBadgeFailed : styles.remarksBadgeIncomplete]}>
+                        <Text style={styles.remarksBadgeText}>{item.remarks}</Text>
+                      </View>
+                    </View>
                   </View>
-                </View>
+                ))}
 
-                <View style={styles.remarksCol}>
-                  <View
-                    style={[
-                      styles.remarksBadge,
-                      item.remarks === 'Passed'
-                        ? styles.remarksBadgePassed
-                        : item.remarks === 'Failed'
-                        ? styles.remarksBadgeFailed
-                        : styles.remarksBadgeIncomplete,
-                    ]}
-                  >
-                    <Text style={styles.remarksBadgeText}>{item.remarks}</Text>
-                  </View>
+                <View style={styles.totalUnitsRow}>
+                  <Text style={styles.totalUnitsLabel}>Total Units This Semester:</Text>
+                  <Text style={styles.totalUnitsValue}>{totalUnitsThisSemester}</Text>
                 </View>
-              </View>
-            ))}
-
-            <View style={styles.totalUnitsRow}>
-              <Text style={styles.totalUnitsLabel}>Total Units This Semester:</Text>
-              <Text style={styles.totalUnitsValue}>{totalUnitsThisSemester}</Text>
-            </View>
+              </>
+            )}
           </View>
 
           <View style={styles.whiteCard}>
             <View style={styles.honorsHeader}>
-              <Ionicons
-                name="trending-up-outline"
-                size={20}
-                color={colors.primary}
-              />
+              <Ionicons name="trending-up-outline" size={20} color={colors.primary} />
               <Text style={styles.cardTitle}>Latin Honors Eligibility</Text>
             </View>
-
             <View style={[styles.metricCard, styles.metricCardGold]}>
               <Text style={styles.metricLabel}>Current GWA</Text>
-              <Text style={styles.metricValue}>{honorsData.gwa}</Text>
+              <Text style={styles.metricValue}>{gwa}</Text>
             </View>
-
             <View style={[styles.metricCard, styles.metricCardBlue]}>
               <Text style={styles.metricLabel}>Total Units Completed</Text>
-              <Text style={styles.metricValue}>{honorsData.totalUnitsCompleted}</Text>
+              <Text style={styles.metricValue}>{totalUnitsThisSemester}</Text>
             </View>
-
             <View style={[styles.metricCard, styles.metricCardGreen]}>
               <Text style={styles.metricLabel}>This Semester</Text>
-              <Text style={styles.metricValue}>{honorsData.thisSemester}</Text>
+              <Text style={styles.metricValue}>{totalUnitsThisSemester}</Text>
             </View>
 
-            <View
-              style={[
-                styles.congratsCard,
-                honorsData.eligible
-                  ? styles.congratsEligible
-                  : styles.congratsNotEligible,
-              ]}
-            >
-              <Ionicons
-                name={honorsData.eligible ? 'ribbon-outline' : 'alert-circle-outline'}
-                size={24}
-                color={honorsData.eligible ? '#3B82F6' : '#DC2626'}
-                style={{ marginTop: 2 }}
-              />
-
+            <View style={[styles.congratsCard, styles.congratsNotEligible]}>
+              <Ionicons name="alert-circle-outline" size={24} color="#DC2626" style={{ marginTop: 2 }} />
               <View style={{ flex: 1 }}>
-                <Text
-                  style={[
-                    styles.congratsSmall,
-                    { color: honorsData.eligible ? '#3B82F6' : '#DC2626' },
-                  ]}
-                >
-                  {honorsData.eligible ? 'Congratulations!' : 'Advisory'}
+                <Text style={[styles.congratsSmall, { color: '#DC2626' }]}>Advisory</Text>
+                <Text style={[styles.congratsTitle, { color: '#DC2626' }]}>Check your grades</Text>
+                <Text style={styles.congratsMessage}>
+                  Latin Honors eligibility is determined by your cumulative GWA across all semesters.
                 </Text>
-
-                <Text
-                  style={[
-                    styles.congratsTitle,
-                    { color: honorsData.eligible ? '#3B82F6' : '#DC2626' },
-                  ]}
-                >
-                  {honorsData.honorTitle}
-                </Text>
-
-                <Text style={styles.congratsMessage}>{honorsData.message}</Text>
               </View>
             </View>
 
             <View style={styles.requirementsCard}>
               <Text style={styles.requirementsTitle}>Latin Honors Requirements</Text>
-
               <View style={styles.requirementRow}>
                 <Text style={styles.requirementLabel}>Summa Cum Laude</Text>
                 <View style={[styles.requirementBadge, styles.summaBadge]}>
                   <Text style={styles.requirementBadgeText}>GWA ≤ 1.20</Text>
                 </View>
               </View>
-
               <View style={styles.requirementRow}>
                 <Text style={styles.requirementLabel}>Magna Cum Laude</Text>
                 <View style={[styles.requirementBadge, styles.magnaBadge]}>
                   <Text style={styles.requirementBadgeText}>GWA 1.21 - 1.45</Text>
                 </View>
               </View>
-
               <View style={styles.requirementRow}>
                 <Text style={styles.requirementLabel}>Cum Laude</Text>
                 <View style={[styles.requirementBadge, styles.cumBadge]}>

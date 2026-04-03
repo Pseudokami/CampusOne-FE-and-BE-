@@ -29,8 +29,8 @@ export type StudentDrawerParamList = {
   Evaluation: undefined;
 
   "Online Enrollment": undefined;
-  "Regular Path Enrollment": undefined;
-  "Irregular Path Enrollment": undefined;
+  "Regular Path Enrollment": { schoolYear: string; term: string };
+  "Irregular Path Enrollment": { schoolYear: string; term: string };
   "Balance Payment": undefined;
   "Advised Courses": undefined;
   "Add/Drop Courses": undefined;
