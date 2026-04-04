@@ -11,12 +11,14 @@ import {
   ActivityIndicator,
   Alert,
 } from 'react-native';
-import { useNavigation, useRoute, DrawerActions } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import Card from '../../components/Card';
 import { theme } from '../../theme/colors';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
+import { useNotifications } from '../../context/NotificationsContext';
+import { supabase } from '../../lib/supabase';
 import {
   fetchStudent,
   fetchOfferings,
@@ -36,6 +38,7 @@ export default function IrregularPathEnrollmentScreen() {
 
   const { user } = useAuth();
   const { items, addItem, removeItem, totalUnits, clearCart } = useCart();
+  const { refresh: refreshNotifications } = useNotifications();
 
   const [query, setQuery] = useState('');
   const [offerings, setOfferings] = useState<SubjectOffering[]>([]);
@@ -86,6 +89,16 @@ export default function IrregularPathEnrollmentScreen() {
     if (isEnrollmentError(result)) {
       Alert.alert('Enrollment Failed', result.message);
     } else {
+      // Push a notification so it appears in the notifications screen
+      if (user?.id) {
+        await supabase.from('notifications').insert({
+          profile_id: user.id,
+          title: 'Enrollment Under Review',
+          body: `Your enrollment request for ${term}, AY ${schoolYear} has been submitted and is currently under review. You will be notified once it is approved.`,
+          is_read: false,
+        });
+        refreshNotifications();
+      }
       setConfirmModal({ enrollmentId: result.enrollmentId, status: result.status });
       clearCart();
     }
@@ -251,13 +264,15 @@ export default function IrregularPathEnrollmentScreen() {
       >
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
+            <Ionicons name="time-outline" size={44} color="#2563EB" style={{ alignSelf: 'center', marginBottom: 8 }} />
             <Text style={styles.modalTitle}>Request Submitted</Text>
             <Text style={styles.modalMessage}>
-              We will get back to you after your subject request has been reviewed.
+              Your enrollment request is now under review. We'll notify you once it's been approved.
             </Text>
 
             <View style={styles.inProgressBadge}>
-              <Text style={styles.inProgressText}>{confirmModal?.status ?? 'submitted'}</Text>
+              <Ionicons name="ellipse" size={8} color="#2563EB" style={{ marginRight: 6 }} />
+              <Text style={styles.inProgressText}>In Progress</Text>
             </View>
 
             {confirmModal && (
@@ -268,9 +283,16 @@ export default function IrregularPathEnrollmentScreen() {
 
             <TouchableOpacity
               style={styles.modalButton}
+              onPress={() => { setConfirmModal(null); nav.navigate('Notifications'); }}
+            >
+              <Text style={styles.modalButtonText}>View Notifications</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.modalSecondaryButton}
               onPress={() => setConfirmModal(null)}
             >
-              <Text style={styles.modalButtonText}>Okay</Text>
+              <Text style={styles.modalSecondaryText}>Done</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -421,6 +443,8 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 999,
     marginBottom: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
   },
 
   inProgressText: { color: '#2563EB', fontWeight: '600', fontSize: 13 },

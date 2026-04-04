@@ -19,8 +19,8 @@ export type ApplicantStackParamList = {
 export type StudentDrawerParamList = {
   Dashboard: undefined;
 
-  "Subject Search": undefined;
-  "Subject Cart": undefined;
+  "Enrollment Search": undefined;
+  "Enrollment Cart": undefined;
   "My Courses": undefined;
   Notifications: undefined;
 

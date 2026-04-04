@@ -9,11 +9,14 @@ import Card from "../../components/Card";
 import { useAuth } from "../../context/AuthContext";
 import { useNotifications } from "../../context/NotificationsContext";
 import { supabase } from "../../lib/supabase";
+import { resolveTerm } from "../../utils/termResolver";
+import { useNotificationPanel } from "../../context/NotificationPanelContext";
 
 export default function DashboardScreen() {
   const nav = useNavigation<any>();
   const { profile } = useAuth();
   const { unreadCount } = useNotifications();
+  const { toggle: toggleNotifications } = useNotificationPanel();
   const [pressedBtn, setPressedBtn] = React.useState<string | null>(null);
   const [enrolledCourses, setEnrolledCourses] = React.useState(0);
   const [enrolledUnits, setEnrolledUnits] = React.useState(0);
@@ -23,23 +26,36 @@ export default function DashboardScreen() {
   const displayName = lastName ? `${firstName} ${lastName}` : firstName;
 
   React.useEffect(() => {
-    if (!profile?.studentAccountId) return;
+    if (!profile?.id) return;
     const fetchStats = async () => {
+      const { data: studentData } = await supabase
+        .from('students')
+        .select('id')
+        .eq('user_id', profile.id)
+        .maybeSingle();
+      if (!studentData) return;
+
+      const termResult = resolveTerm();
+      if ('code' in termResult) return;
+      const { schoolYear, term } = termResult;
+
       const { data } = await supabase
-        .from('class_enrollments')
-        .select('id, class_assignments(subject_id, subjects(units))')
-        .eq('student_id', profile.studentAccountId)
-        .eq('enrollment_status', 'enrolled');
+        .from('enrollments')
+        .select('total_units, enrollment_items(id)')
+        .eq('student_id', studentData.id)
+        .eq('school_year', schoolYear)
+        .eq('term', term)
+        .neq('status', 'cancelled')
+        .maybeSingle();
+
       if (data) {
-        setEnrolledCourses(data.length);
-        const units = data.reduce((sum: number, row: any) => {
-          return sum + (row.class_assignments?.subjects?.units ?? 0);
-        }, 0);
-        setEnrolledUnits(units);
+        const itemCount = (data.enrollment_items as any[])?.length ?? 0;
+        setEnrolledCourses(itemCount);
+        setEnrolledUnits(data.total_units ?? 0);
       }
     };
     fetchStats();
-  }, [profile?.studentAccountId]);
+  }, [profile?.id]);
 
   return (
     <View style={styles.page}>
@@ -55,11 +71,11 @@ export default function DashboardScreen() {
         </Text>
 
         <View style={styles.topIcons}>
-          <TouchableOpacity onPress={() => nav.navigate("SubjectSearchScreen")}>
+          <TouchableOpacity onPress={() => nav.navigate("Enrollment Search")}>
             <Ionicons name="search" size={18} color="white" />
           </TouchableOpacity>
           <View style={{ width: 14 }} />
-          <TouchableOpacity onPress={() => nav.navigate("Notifications")}>
+          <TouchableOpacity onPress={toggleNotifications}>
             <Ionicons name="notifications" size={18} color="white" />
             {unreadCount > 0 && (
               <View style={styles.badge}>
@@ -68,7 +84,7 @@ export default function DashboardScreen() {
             )}
           </TouchableOpacity>
           <View style={{ width: 14 }} />
-          <TouchableOpacity onPress={() => nav.navigate("SubjectCartScreen")}>
+          <TouchableOpacity onPress={() => nav.navigate("Enrollment Cart")}>
             <Ionicons name="cart-outline" size={18} color="white" />
           </TouchableOpacity>
         </View>
@@ -103,6 +119,7 @@ export default function DashboardScreen() {
             activeOpacity={0.9}
             onPressIn={() => setPressedBtn('browse')}
             onPressOut={() => setPressedBtn(null)}
+            onPress={() => nav.navigate('Browse Subjects')}
           >
             <Text style={[styles.secondaryBtnText, pressedBtn === 'browse' && styles.primaryBtnTextPressed]}>Browse Subjects</Text>
           </TouchableOpacity>
@@ -111,6 +128,7 @@ export default function DashboardScreen() {
             activeOpacity={0.9}
             onPressIn={() => setPressedBtn('schedule')}
             onPressOut={() => setPressedBtn(null)}
+            onPress={() => nav.navigate('Course Details')}
           >
             <Text style={[styles.secondaryBtnText, pressedBtn === 'schedule' && styles.secondaryBtnTextPressed]}>View My Schedule</Text>
           </TouchableOpacity>

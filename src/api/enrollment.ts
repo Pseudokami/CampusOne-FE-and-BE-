@@ -65,11 +65,11 @@ export async function fetchStudent(
   userId: string,
 ): Promise<StudentRecord | EnrollmentError> {
   try {
-    // Query the `students` table which is what the enroll_student RPC expects
+    // Get name, program, status from applicant_profiles (id = auth.uid())
     const { data, error } = await supabase
-      .from('students')
-      .select('id, student_number, first_name, last_name, program, year_level, status')
-      .eq('user_id', userId)
+      .from('applicant_profiles')
+      .select('id, first_name, last_name, program, status')
+      .eq('id', userId)
       .maybeSingle();
 
     if (error) {
@@ -83,14 +83,21 @@ export async function fetchStudent(
       };
     }
 
+    // Get student_number from student_accounts (linked via applicant_id)
+    const { data: sa } = await supabase
+      .from('student_accounts')
+      .select('student_number')
+      .eq('applicant_id', userId)
+      .maybeSingle();
+
     return {
       id: data.id,
-      studentNumber: data.student_number ?? null,
-      firstName: data.first_name ?? null,
-      lastName: data.last_name ?? null,
-      program: data.program ?? null,
-      yearLevel: data.year_level ?? null,
-      status: data.status ?? 'irregular',
+      studentNumber: sa?.student_number ?? null,
+      firstName: data.first_name || null,
+      lastName: data.last_name || null,
+      program: data.program || null,
+      yearLevel: null,
+      status: data.status === 'Passed' ? 'regular' : 'irregular',
     };
   } catch (e) {
     return { message: 'An unexpected error occurred.', code: 'UNKNOWN_ERROR' };
@@ -175,6 +182,73 @@ export async function submitEnrollment(
       enrollmentId: row.enrollment_id,
       status: row.status,
     };
+  } catch (e) {
+    return { message: 'An unexpected error occurred.', code: 'UNKNOWN_ERROR' };
+  }
+}
+
+/**
+ * Fetch subject offerings that match the curriculum for a given
+ * program + year_level + term. Used by the Regular Path block schedule.
+ */
+export async function fetchCurriculumOfferings(
+  program: string,
+  yearLevel: number,
+  schoolYear: string,
+  term: string,
+): Promise<SubjectOffering[] | EnrollmentError> {
+  try {
+    // 1. Get subject IDs from curriculum for this program/year/term
+    const { data: curriculumRows, error: currErr } = await supabase
+      .from('curriculum')
+      .select('subject_id')
+      .eq('program', program)
+      .eq('year_level', yearLevel)
+      .eq('term', term);
+
+    if (currErr) {
+      return { message: currErr.message, code: currErr.code ?? 'SUPABASE_ERROR' };
+    }
+
+    if (!curriculumRows || curriculumRows.length === 0) {
+      return [];
+    }
+
+    const subjectIds = curriculumRows.map((r: any) => r.subject_id);
+
+    // 2. Find open offerings for those subjects this school year/term
+    const { data, error } = await supabase
+      .from('subject_offerings')
+      .select(
+        `id, subject_id, term, school_year, section, schedule, room, instructor,
+         slots_total, slots_taken,
+         subjects!inner ( code, title, units )`,
+      )
+      .eq('school_year', schoolYear)
+      .eq('term', term)
+      .eq('is_open', true)
+      .in('subject_id', subjectIds);
+
+    if (error) {
+      return { message: error.message, code: error.code ?? 'SUPABASE_ERROR' };
+    }
+
+    return (data ?? []).map((row: any) => ({
+      id: row.id,
+      subjectId: row.subject_id,
+      term: row.term,
+      schoolYear: row.school_year,
+      section: row.section,
+      schedule: row.schedule,
+      room: row.room,
+      instructor: row.instructor,
+      slotsTotal: row.slots_total,
+      slotsTaken: row.slots_taken,
+      isFull: row.slots_taken >= row.slots_total,
+      subjectCode: row.subjects.code,
+      subjectTitle: row.subjects.title,
+      units: row.subjects.units,
+    }));
   } catch (e) {
     return { message: 'An unexpected error occurred.', code: 'UNKNOWN_ERROR' };
   }

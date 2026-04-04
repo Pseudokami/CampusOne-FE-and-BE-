@@ -5,6 +5,7 @@ import { useNavigation, DrawerActions } from '@react-navigation/native';
 import { theme } from '../theme/colors';
 const colors = theme.colors;
 import { useNotifications } from '../context/NotificationsContext';
+import { useNotificationPanel } from '../context/NotificationPanelContext';
 
 type Props = {
   title?: string;
@@ -13,6 +14,7 @@ type Props = {
 export default function TopBar({ title }: Props) {
   const nav = useNavigation<any>();
   const { unreadCount } = useNotifications();
+  const { toggle } = useNotificationPanel();
 
   return (
     <View style={styles.topBar}>
@@ -25,7 +27,7 @@ export default function TopBar({ title }: Props) {
         {title ? ` ${title}` : ' Portal'}
       </Text>
 
-      <TouchableOpacity onPress={() => nav.navigate('Notifications')} style={styles.bellWrap}>
+      <TouchableOpacity onPress={toggle} style={styles.bellWrap}>
         <Ionicons name="notifications" size={18} color="white" />
         {unreadCount > 0 && (
           <View style={styles.badge}>
@@ -51,14 +53,11 @@ const styles = StyleSheet.create({
   bellWrap: { position: 'relative' },
   badge: {
     position: 'absolute',
-    right: -8,
-    top: -6,
+    right: -8, top: -6,
     backgroundColor: '#EF4444',
     borderRadius: 999,
-    minWidth: 16,
-    height: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
+    minWidth: 16, height: 16,
+    alignItems: 'center', justifyContent: 'center',
     paddingHorizontal: 3,
   },
   badgeText: { color: 'white', fontSize: 9, fontWeight: '900' },

@@ -1,27 +1,37 @@
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
-import { useNavigation, DrawerActions } from '@react-navigation/native';
-import { Ionicons } from '@expo/vector-icons';
+import React, { useEffect, useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
 import { colors } from '../../theme/colors';
 import { getFontStyle } from '../../theme/fonts';
-
-const requirements = [
-  { name: 'Student ID Photo', submissionDate: 'March 10, 2026', status: 'Complete' },
-  { name: 'Certificate of Good Moral', submissionDate: 'March 12, 2026', status: 'Complete' },
-  { name: 'Medical Certificate', submissionDate: null, status: 'Open' },
-  { name: 'Form 137 (Transcript of Records)', submissionDate: 'March 8, 2026', status: 'Complete' },
-  { name: 'Birth Certificate (PSA Copy)', submissionDate: null, status: 'Incomplete' },
-  { name: 'Enrollment Form', submissionDate: 'March 14, 2026', status: 'Complete' },
-  { name: 'Clearance from Previous School', submissionDate: null, status: 'Incomplete' },
-  { name: 'Scholarship Application Form', submissionDate: null, status: 'Locked' },
-];
-
 import TopBar from '../../components/TopBar';
+import { useAuth } from '../../context/AuthContext';
+import { supabase } from '../../lib/supabase';
+
+type DocRow = { id: string; doc_type: string; file_name: string | null; status: string; created_at: string };
 
 export default function RequirementChecklistScreen() {
-  const nav = useNavigation<any>();
-  const completeCount = requirements.filter((r) => r.status === 'Complete').length;
-  const progress = Math.round((completeCount / requirements.length) * 100);
+  const { profile } = useAuth();
+  const [docs, setDocs] = useState<DocRow[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!profile?.id) { setLoading(false); return; }
+    const load = async () => {
+      const { data } = await supabase
+        .from('documents')
+        .select('id, doc_type, file_name, status, created_at')
+        .eq('profile_id', profile.id)
+        .order('created_at', { ascending: true });
+      if (data) setDocs(data as DocRow[]);
+      setLoading(false);
+    };
+    load();
+  }, [profile?.id]);
+
+  const completeCount = docs.filter((d) => d.status === 'approved').length;
+  const progress = docs.length > 0 ? Math.round((completeCount / docs.length) * 100) : 0;
+
+  const formatDate = (iso: string) =>
+    new Date(iso).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' });
 
   return (
     <View style={styles.page}>
@@ -29,48 +39,56 @@ export default function RequirementChecklistScreen() {
       <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
         <View style={styles.card}>
           <Text style={styles.title}>Requirement Checklist</Text>
-          <Text style={styles.progressLabel}>{completeCount} of {requirements.length} requirements completed</Text>
-          <View style={styles.progressBar}><View style={[styles.progressFill, { width: `${progress}%` }]} /></View>
-          <Text style={styles.progressValue}>{progress}%</Text>
+          {loading ? (
+            <ActivityIndicator size="large" color={colors.primary} style={{ marginVertical: 30 }} />
+          ) : docs.length === 0 ? (
+            <Text style={{ color: '#6B7280', textAlign: 'center', paddingVertical: 20 }}>No documents submitted yet.</Text>
+          ) : (
+            <>
+              <Text style={styles.progressLabel}>{completeCount} of {docs.length} requirements completed</Text>
+              <View style={styles.progressBar}>
+                <View style={[styles.progressFill, { width: `${progress}%` }]} />
+              </View>
+              <Text style={styles.progressValue}>{progress}%</Text>
+            </>
+          )}
         </View>
 
-        <View style={styles.card}>
-          <Text style={styles.titleSmall}>Transaction History</Text>
-          {requirements.map((req) => (
-            <View key={req.name} style={styles.reqRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.reqName}>{req.name}</Text>
-                <Text style={styles.reqDate}>{req.submissionDate ? `Submitted: ${req.submissionDate}` : 'Not yet submitted'}</Text>
+        {docs.length > 0 && (
+          <View style={styles.card}>
+            <Text style={styles.titleSmall}>Document Status</Text>
+            {docs.map((doc) => (
+              <View key={doc.id} style={styles.reqRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.reqName}>{doc.doc_type}</Text>
+                  <Text style={styles.reqDate}>{doc.file_name ?? 'No file'} • {formatDate(doc.created_at)}</Text>
+                </View>
+                <StatusBadge status={doc.status} />
               </View>
-              <Status status={req.status} />
-            </View>
-          ))}
-        </View>
+            ))}
+          </View>
+        )}
       </ScrollView>
     </View>
   );
 }
 
-function Status({ status }: { status: string }) {
-  const map: Record<string, { bg: string; fg: string }> = {
-    Complete: { bg: '#22C55E', fg: '#fff' },
-    Open: { bg: '#181818', fg: '#fff' },
-    Incomplete: { bg: '#EB0D0D', fg: '#fff' },
-    Locked: { bg: '#374151', fg: '#fff' },
+function StatusBadge({ status }: { status: string }) {
+  const map: Record<string, { bg: string; fg: string; label: string }> = {
+    approved: { bg: '#22C55E', fg: '#fff', label: 'Approved' },
+    pending:  { bg: '#F59E0B', fg: '#fff', label: 'Pending' },
+    rejected: { bg: '#EF4444', fg: '#fff', label: 'Rejected' },
   };
-  const style = map[status] || map.Locked;
+  const s = map[status] ?? { bg: '#374151', fg: '#fff', label: status };
   return (
-    <View style={[styles.badge, { backgroundColor: style.bg }]}>
-      <Text style={[styles.badgeText, { color: style.fg }]}>{status}</Text>
+    <View style={[styles.badge, { backgroundColor: s.bg }]}>
+      <Text style={[styles.badgeText, { color: s.fg }]}>{s.label}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: '#E5E7EB' },
-  topBar: { height: 56, backgroundColor: '#0B0F14', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14 },
-  topTitle: { color: 'white', ...getFontStyle('semiBold') },
-  campusText: { color: colors.primary },
   card: { backgroundColor: '#fff', marginHorizontal: 14, marginTop: 14, borderRadius: 14, padding: 14, elevation: 4 },
   title: { fontSize: 18, ...getFontStyle('semiBold'), color: '#111827' },
   progressLabel: { color: '#6B7280', marginTop: 8, ...getFontStyle('semiBold') },
@@ -80,7 +98,7 @@ const styles = StyleSheet.create({
   titleSmall: { fontSize: 16, ...getFontStyle('semiBold'), color: '#111827', marginBottom: 10 },
   reqRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, borderTopWidth: 1, borderTopColor: '#F3F4F6' },
   reqName: { color: '#111827', ...getFontStyle('semiBold') },
-  reqDate: { color: '#6B7280', marginTop: 4, fontSize: 12.5, ...getFontStyle('semiBold') },
+  reqDate: { color: '#6B7280', marginTop: 4, fontSize: 12.5 },
   badge: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 },
   badgeText: { ...getFontStyle('semiBold'), fontSize: 12 },
 });

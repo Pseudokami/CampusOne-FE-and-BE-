@@ -41,34 +41,39 @@ export default function ViewSemestralGradesScreen() {
     : 'AY 2025-2026';
 
   React.useEffect(() => {
-    if (!profile?.studentAccountId) { setLoading(false); return; }
+    if (!profile?.id) { setLoading(false); return; }
     const fetch = async () => {
+      const { data: studentData } = await supabase
+        .from('students')
+        .select('id')
+        .eq('user_id', profile.id)
+        .maybeSingle();
+      if (!studentData) { setLoading(false); return; }
+
+      const termResult = resolveTerm();
+      if ('code' in termResult) { setLoading(false); return; }
+      const { schoolYear, term } = termResult as TermResult;
+
       const { data } = await supabase
         .from('grades')
-        .select(`
-          final_grade, letter_grade, remarks,
-          class_enrollments (
-            class_assignments (
-              section,
-              subjects ( code, name, units )
-            )
-          )
-        `)
-        .eq('class_enrollments.student_id', profile.studentAccountId);
+        .select('final_grade, remarks, subjects!inner(code, title, units)')
+        .eq('student_id', studentData.id)
+        .eq('school_year', schoolYear)
+        .eq('term', term);
 
       if (data) {
         setGrades(data.map((row: any) => ({
-          code: row.class_enrollments?.class_assignments?.subjects?.code ?? '—',
-          subject: row.class_enrollments?.class_assignments?.subjects?.name ?? '—',
-          units: row.class_enrollments?.class_assignments?.subjects?.units ?? 0,
-          grade: row.final_grade != null ? String(row.final_grade) : row.letter_grade ?? '—',
+          code: row.subjects?.code ?? '—',
+          subject: row.subjects?.title ?? '—',
+          units: row.subjects?.units ?? 0,
+          grade: row.final_grade != null ? String(row.final_grade) : '—',
           remarks: row.remarks ?? '—',
         })));
       }
       setLoading(false);
     };
     fetch();
-  }, [profile?.studentAccountId]);
+  }, [profile?.id]);
 
   const totalUnitsThisSemester = grades.reduce((sum, item) => sum + item.units, 0);
   const gwa = grades.length > 0

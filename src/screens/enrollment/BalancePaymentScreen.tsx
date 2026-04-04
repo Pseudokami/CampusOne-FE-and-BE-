@@ -15,41 +15,40 @@ import TopBar from '../../components/TopBar';
 import { useAuth } from "../../context/AuthContext";
 import { supabase } from "../../lib/supabase";
 
-type Transaction = {
+type EnrollmentRow = {
   id: string;
-  fee_type: string;
-  amount: number;
-  payment_method: string;
-  payment_status: string;
-  transaction_reference: string | null;
-  payment_date: string | null;
+  status: string;
+  total_units: number;
+  school_year: string;
+  term: string;
+  created_at: string;
 };
 
 export default function BalancePaymentScreen() {
   const { profile } = useAuth();
-  const [transactions, setTransactions] = React.useState<Transaction[]>([]);
+  const [enrollments, setEnrollments] = React.useState<EnrollmentRow[]>([]);
   const [loading, setLoading] = React.useState(true);
 
   React.useEffect(() => {
-    if (!profile?.applicantId) { setLoading(false); return; }
+    if (!profile?.id) { setLoading(false); return; }
     const fetch = async () => {
+      const { data: studentData } = await supabase
+        .from('students')
+        .select('id')
+        .eq('user_id', profile.id)
+        .maybeSingle();
+      if (!studentData) { setLoading(false); return; }
+
       const { data } = await supabase
-        .from('payment_transactions')
-        .select('id, fee_type, amount, payment_method, payment_status, transaction_reference, payment_date')
-        .eq('applicant_id', profile.applicantId)
-        .order('payment_date', { ascending: false });
-      if (data) setTransactions(data as Transaction[]);
+        .from('enrollments')
+        .select('id, status, total_units, school_year, term, created_at')
+        .eq('student_id', studentData.id)
+        .order('created_at', { ascending: false });
+      if (data) setEnrollments(data as EnrollmentRow[]);
       setLoading(false);
     };
     fetch();
-  }, [profile?.applicantId]);
-
-  const totalPaid = transactions
-    .filter(t => t.payment_status === 'completed')
-    .reduce((s, t) => s + t.amount, 0);
-
-  const formatAmount = (n: number) =>
-    '₱' + n.toLocaleString('en-PH', { minimumFractionDigits: 2 });
+  }, [profile?.id]);
 
   const formatDate = (iso: string | null) => {
     if (!iso) return '—';
@@ -67,39 +66,38 @@ export default function BalancePaymentScreen() {
         ) : (
           <>
             <View style={styles.card}>
-              <Text style={styles.sectionTitle}>Payment Summary</Text>
+              <Text style={styles.sectionTitle}>Enrollment Summary</Text>
               <View style={styles.summaryCard}>
                 <View style={styles.summaryHeader}>
                   <Ionicons name="cash-outline" size={24} color="#FFFFFF" />
                   <Text style={styles.summaryHeaderText}>Account Summary</Text>
                 </View>
                 <View style={styles.summaryRow}>
-                  <Text style={styles.summaryLabel}>Total Paid</Text>
-                  <Text style={styles.summaryPaid}>{formatAmount(totalPaid)}</Text>
+                  <Text style={styles.summaryLabel}>Total Enrollments</Text>
+                  <Text style={styles.summaryValue}>{enrollments.length}</Text>
                 </View>
                 <View style={styles.divider} />
                 <View style={styles.summaryRow}>
-                  <Text style={styles.summaryLabel}>Transactions</Text>
-                  <Text style={styles.summaryValue}>{transactions.length}</Text>
+                  <Text style={styles.summaryLabel}>Active</Text>
+                  <Text style={styles.summaryPaid}>{enrollments.filter(e => e.status !== 'cancelled').length}</Text>
                 </View>
               </View>
 
-              {transactions.length === 0 ? (
-                <Text style={{ textAlign: 'center', color: '#6B7280', paddingVertical: 20 }}>No payment records found.</Text>
+              {enrollments.length === 0 ? (
+                <Text style={{ textAlign: 'center', color: '#6B7280', paddingVertical: 20 }}>No enrollment records found.</Text>
               ) : (
                 <View style={styles.breakdownCard}>
-                  <Text style={styles.breakdownTitle}>Transaction History</Text>
-                  {transactions.map((t) => (
-                    <View key={t.id} style={styles.breakdownRow}>
+                  <Text style={styles.breakdownTitle}>Enrollment History</Text>
+                  {enrollments.map((e) => (
+                    <View key={e.id} style={styles.breakdownRow}>
                       <View style={{ flex: 1 }}>
-                        <Text style={styles.breakdownLabel}>{t.fee_type} — {t.payment_method.replace('_', ' ')}</Text>
-                        <Text style={{ color: '#9CA3AF', fontSize: 12, marginTop: 2 }}>{formatDate(t.payment_date)}</Text>
-                        {t.transaction_reference && <Text style={{ color: '#9CA3AF', fontSize: 11 }}>{t.transaction_reference}</Text>}
+                        <Text style={styles.breakdownLabel}>{e.term} — {e.school_year}</Text>
+                        <Text style={{ color: '#9CA3AF', fontSize: 12, marginTop: 2 }}>{formatDate(e.created_at)}</Text>
                       </View>
                       <View style={{ alignItems: 'flex-end' }}>
-                        <Text style={styles.breakdownValue}>{formatAmount(t.amount)}</Text>
-                        <View style={{ backgroundColor: t.payment_status === 'completed' ? '#DCFCE7' : '#FEF3C7', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, marginTop: 4 }}>
-                          <Text style={{ fontSize: 11, fontWeight: '700', color: t.payment_status === 'completed' ? '#16A34A' : '#D97706' }}>{t.payment_status}</Text>
+                        <Text style={styles.breakdownValue}>{e.total_units} units</Text>
+                        <View style={{ backgroundColor: e.status === 'approved' || e.status === 'paid' ? '#DCFCE7' : '#FEF3C7', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, marginTop: 4 }}>
+                          <Text style={{ fontSize: 11, fontWeight: '700', color: e.status === 'approved' || e.status === 'paid' ? '#16A34A' : '#D97706' }}>{e.status}</Text>
                         </View>
                       </View>
                     </View>

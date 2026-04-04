@@ -34,34 +34,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   const fetchProfile = async (userId: string) => {
-    const { data, error } = await supabase
+    const { data } = await supabase
       .from('profiles')
       .select('*')
       .eq('id', userId)
       .maybeSingle();
 
-    if (data) {
-      // Also fetch student_account linked to this profile's email
-      const { data: studentAccount } = await supabase
-        .from('student_accounts')
-        .select('id, applicant_id, applicant_profiles(program, status)')
-        .eq('email', data.email)
-        .maybeSingle();
+    // applicant_profiles.id = auth.uid() directly
+    const { data: ap } = await supabase
+      .from('applicant_profiles')
+      .select('first_name, last_name, program, status, mobile_number, address, birthdate')
+      .eq('id', userId)
+      .maybeSingle();
 
+    if (data) {
       setProfile({
         id: data.id,
-        full_name: data.full_name ?? null,
+        full_name: ap
+          ? `${ap.first_name ?? ''} ${ap.last_name ?? ''}`.trim() || data.full_name
+          : data.full_name ?? null,
         email: data.email ?? null,
-        contact_number: data.contact_number ?? null,
-        address: data.address ?? null,
-        date_of_birth: data.date_of_birth ?? null,
+        contact_number: ap?.mobile_number ?? data.contact_number ?? null,
+        address: ap?.address ?? data.address ?? null,
+        date_of_birth: ap?.birthdate ?? data.date_of_birth ?? null,
         avatar_url: data.avatar_url ?? null,
         role: data.role,
         campus: data.campus ?? null,
-        studentAccountId: studentAccount?.id ?? null,
-        applicantId: studentAccount?.applicant_id ?? null,
-        program: (studentAccount as any)?.applicant_profiles?.program ?? null,
-        applicantStatus: (studentAccount as any)?.applicant_profiles?.status ?? null,
+        studentAccountId: userId,
+        applicantId: userId,
+        program: ap?.program ?? null,
+        applicantStatus: ap?.status ?? null,
       });
     }
   };

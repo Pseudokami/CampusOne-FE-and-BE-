@@ -100,7 +100,7 @@ export default function SubjectCartScreen() {
             <TouchableOpacity
               style={styles.primaryBtn}
               activeOpacity={0.9}
-              onPress={() => nav.navigate("Subject Search")}
+              onPress={() => nav.navigate("Enrollment Search")}
             >
               <Text style={styles.primaryText}>Browse Subjects</Text>
             </TouchableOpacity>
