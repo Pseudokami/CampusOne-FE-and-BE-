@@ -1,107 +1,110 @@
-# Campus Portal App 🚀
+# Campus Portal App
 
-Complete React Native (Expo) campus management system.
+This project is split into two independent parts: **frontend** and **backend**.
 
-## ✨ Features
+---
 
-- **Student Dashboard** - Overview, notifications, my courses
-- **Online Enrollment** - Regular/irregular paths, deficiencies, advised courses, add/drop
-- **Grade Viewing** - Semestral grades with GWA, honors status, failed subjects
-- **Subject Management** - Search, cart, block scheduling
-- **Profile & Settings** - Personal info, preferences, help
-- **Auth Flow** - Campus selection, applicant/student login
-- **Responsive Design** - Native drawer navigation, custom theme
+## Project Structure
 
-## 📱 Key Screens
+```
+campus-portal-app/
+├── frontend/   ← Expo React Native app
+└── backend/    ← Express + Supabase API server
+```
 
-**Auth:** Landing → Campus → Login → Dashboard  
-**Enrollment:** Online Enrollment → Regular/Irregular Path → Advised Courses → Balance Payment  
-**Grades:** View Semestral Grades (regular/irregular data)  
-**Dashboard:** Subjects, Cart, Notifications, Profile
+---
 
-## 🛠 Tech Stack
+## Frontend
 
-| Category | Tech |
-|----------|------|
-| Framework | React Native + Expo |
-| Navigation | @react-navigation/drawer |
-| Language | TypeScript |
-| Styling | StyleSheet + Custom Theme |
-| State | React Hooks (useState, useMemo) |
-| Data | mockStudent.ts (Juan Dela Cruz - Irregular BSIT) |
+The Expo mobile app. Can run with mock data (no database) or connected to the real backend.
 
-## 🚀 Quick Start & Live Server
-
-**Development Server:**
+### Install dependencies
 ```bash
-cd campus-portal-app
+cd frontend
 npm install
-npx expo start --clear
 ```
 
-**Live Preview Options:**
-- `e` - Expo Go app (scan QR on phone)
-- `w` - Web browser (http://localhost:8081)
-- `a` - Android emulator
-- `i` - iOS simulator (Mac only)
-
-**Production Build (Live App):**
+### Run with mock data (no database needed)
 ```bash
-# Android APK
-npx expo build:android
-
-# iOS IPA (Mac with Xcode)
-npx expo build:ios
-
-# Or use EAS Build (recommended)
-npm install -g @expo/eas-cli
-eas build --platform all
+cp .env.example .env
+# .env already has EXPO_PUBLIC_USE_MOCK=true
+npx expo start
 ```
 
-**Development Build (Supabase config):**
+### Run with real backend
 ```bash
-eas build --profile development --platform all
+cp .env.example .env
+# Edit .env:
+#   EXPO_PUBLIC_USE_MOCK=false
+#   EXPO_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+#   EXPO_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
+npx expo start
 ```
 
-
-**Options:**
-- `e` - Expo Go (mobile)
-- `w` - Web browser (localhost:8081)
-- `a` - Android emulator
-- `i` - iOS simulator
-
-## 📂 Structure
-
-```
-src/
-├── components/     # Card, PrimaryButton, Header
-├── navigation/     # StudentDrawer, AuthStack
-├── screens/
-│   ├── auth/       # Landing, Login, Campus
-│   ├── dashboard/  # Dashboard, SubjectCart, Search
-│   ├── enrollment/ # OnlineEnrollment, Regular/Irregular Path
-│   └── data/       # mockStudent.ts (student data)
-├── theme/          # colors.ts, fonts.ts
-└── types/          # navigation.ts
+### Run on specific platform
+```bash
+npx expo start --android
+npx expo start --ios
+npx expo start --web
 ```
 
-## 🎮 Demo Flow
+---
 
-1. **Start** → LandingScreen → SelectCampus → Login → **Dashboard**
-2. **Enrollment** → Online Enrollment → Irregular Path → Subject Drafter
-3. **Grades** → View Semestral Grades → See deficiencies (CS201 failed)
-4. **Subjects** → Subject Search → Cart → Block Schedule
+## Backend
 
-**Mock Student:** Juan Dela Cruz (BSIT, Irregular, AY 2026-2027)
+Express server that connects to Supabase. Start this when you want the frontend to use real data.
 
-## 🔧 Recent Updates
+### Install dependencies
+```bash
+cd backend
+npm install
+```
 
-- ✅ Fixed mockStudent import (OnlineEnrollmentScreen)
-- ✅ Added navbars to enrollment screens
-- ✅ StudentDrawer TypeScript clean
-- ✅ Full responsive layout + animations
-- ✅ Expo server optimized
+### Setup environment
+```bash
+cp .env.example .env
+# Fill in your Supabase credentials:
+#   SUPABASE_URL=https://your-project.supabase.co
+#   SUPABASE_ANON_KEY=your-anon-key
+#   SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
+#   PORT=3000
+```
 
-## 📄 License
+### Run in development
+```bash
+npm run dev
+```
 
-Private use. Contact for production deployment.
+Server starts at `http://localhost:3000`
+
+### Available endpoints
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/health` | Health check |
+| POST | `/api/auth/signin` | Sign in |
+| POST | `/api/auth/signout` | Sign out |
+| GET | `/api/enrollment/offerings` | Get subject offerings |
+| POST | `/api/enrollment/submit` | Submit enrollment |
+| GET | `/api/enrollment/status/:studentId` | Get enrollment status |
+
+### Database migrations
+Run the SQL files in `backend/supabase/migrations/` in order via the Supabase dashboard SQL editor.
+
+---
+
+## Running Both Together
+
+Open two terminals:
+
+**Terminal 1 — Backend**
+```bash
+cd backend
+npm run dev
+```
+
+**Terminal 2 — Frontend**
+```bash
+cd frontend
+# Make sure .env has EXPO_PUBLIC_USE_MOCK=false
+npx expo start
+```
