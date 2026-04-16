@@ -1,4 +1,4 @@
-// File: C:\xampp\htdocs\campus-portal-app-supabase-auth\campus-portal-app\frontend\src\app\page.tsx
+// File: C:\Users\Charlize\Downloads\SPRINT4-main (1)\SPRINT4-main\frontend\src\app\page.tsx
 import * as entry from '../../../src/app/page.js'
 import type { ResolvingMetadata, ResolvingViewport } from 'next/dist/lib/metadata/types/metadata-interface.js'
 

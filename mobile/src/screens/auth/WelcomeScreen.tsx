@@ -34,18 +34,35 @@ export default function WelcomeScreen({ navigation }: { navigation: any }) {
           <Text style={styles.welcomeSubtitle}>Your gateway to education</Text>
         </View>
 
-        <View style={styles.actions}>
-          <TouchableOpacity style={styles.primaryButton} onPress={() => navigation.navigate('AdmissionsFlow')}>
-            <View style={styles.buttonContent}>
-              <Ionicons name="person-add-outline" size={24} color="#fff" />
-              <View style={styles.buttonText}>
-                <Text style={styles.buttonTitle}>New Applicant</Text>
-                <Text style={styles.buttonSubtitle}>Start your application</Text>
+        <View style={styles.section}>
+          <Text style={styles.sectionLabel}>NEW TO CAMPUS?</Text>
+          <View style={styles.actions}>
+            <TouchableOpacity style={styles.primaryButton} onPress={() => navigation.navigate('AdmissionsFlow')}>
+              <View style={styles.buttonContent}>
+                <Ionicons name="person-add-outline" size={24} color="#fff" />
+                <View style={styles.buttonText}>
+                  <Text style={styles.buttonTitle}>New Applicant</Text>
+                  <Text style={styles.buttonSubtitle}>Start your application</Text>
+                </View>
               </View>
-            </View>
-            <Ionicons name="arrow-forward" size={20} color="#fff" />
-          </TouchableOpacity>
+              <Ionicons name="arrow-forward" size={20} color="#fff" />
+            </TouchableOpacity>
 
+            <TouchableOpacity style={styles.alumniButton} onPress={() => navigation.navigate('AlumniSignUpFlow')}>
+              <View style={styles.buttonContent}>
+                <Ionicons name="school-outline" size={24} color="#F59E0B" />
+                <View style={styles.buttonText}>
+                  <Text style={styles.buttonTitleAlumni}>Alumni Sign Up</Text>
+                  <Text style={styles.buttonSubtitleAlumni}>Register your alumni account</Text>
+                </View>
+              </View>
+              <Ionicons name="arrow-forward" size={20} color="#F59E0B" />
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.sectionLabel}>ALREADY HAVE AN ACCOUNT?</Text>
           <TouchableOpacity style={styles.secondaryButton} onPress={() => navigation.navigate('Login')}>
             <View style={styles.buttonContent}>
               <Ionicons name="log-in-outline" size={24} color="#fff" />
@@ -81,6 +98,8 @@ const styles = StyleSheet.create({
   welcomeSection: { alignItems: 'center', marginBottom: 48 },
   welcomeTitle: { fontSize: 32, fontWeight: 'bold', color: '#fff', marginBottom: 8 },
   welcomeSubtitle: { fontSize: 16, color: '#cbd5e0' },
+  section: { marginBottom: 32 },
+  sectionLabel: { fontSize: 11, fontWeight: '700', color: '#7a8a99', letterSpacing: 1, marginBottom: 12, textTransform: 'uppercase' },
   actions: { gap: 16, marginBottom: 32 },
   primaryButton: {
     backgroundColor: '#F59E0B', borderRadius: 12, padding: 20,
@@ -88,14 +107,21 @@ const styles = StyleSheet.create({
     shadowColor: '#F59E0B', shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3, shadowRadius: 8, elevation: 4,
   },
+  alumniButton: {
+    backgroundColor: '#2d3748', borderRadius: 12, padding: 20,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    borderWidth: 1.5, borderColor: '#F59E0B',
+  },
   secondaryButton: {
-    backgroundColor: '#4a5568', borderRadius: 12, padding: 20,
+    backgroundColor: '#474f5bff', borderRadius: 12, padding: 20,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
   },
   buttonContent: { flexDirection: 'row', alignItems: 'center', gap: 16, flex: 1 },
   buttonText: { flex: 1 },
   buttonTitle: { fontSize: 16, fontWeight: 'bold', color: '#fff', marginBottom: 2 },
+  buttonTitleAlumni: { fontSize: 16, fontWeight: 'bold', color: '#F59E0B', marginBottom: 2 },
   buttonSubtitle: { fontSize: 12, color: 'rgba(255, 255, 255, 0.8)' },
+  buttonSubtitleAlumni: { fontSize: 12, color: 'rgba(255, 255, 255, 0.8)' },
   trackLink: { alignItems: 'center', paddingVertical: 16 },
   trackLinkText: { fontSize: 14, color: '#F59E0B', fontWeight: '500' },
   helpSection: { alignItems: 'center', marginTop: 32 },
