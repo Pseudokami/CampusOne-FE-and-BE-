@@ -3,6 +3,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
 import WelcomeScreen from '../screens/auth/WelcomeScreen';
 import LoginScreen from '../screens/auth/LoginScreen';
+import AlumniSignUpScreen from '../screens/auth/AlumniSignUpScreen';
 
 // Admissions flow
 import AdmissionsFlow from '../screens/admissions/AdmissionsFlow';
@@ -23,6 +24,7 @@ import AdmissionsWebView from '../screens/admissions/AdmissionsWebView';
 export type AuthStackParamList = {
   Welcome: undefined;
   Login: undefined;
+  AlumniSignUpFlow: undefined;
   AdmissionsFlow: undefined;
   AdmissionsHome: undefined;
   AdmissionsWebView: undefined;
@@ -46,6 +48,7 @@ export default function AuthStack() {
     <Stack.Navigator initialRouteName="Welcome" screenOptions={{ headerShown: false }}>
       <Stack.Screen name="Welcome" component={WelcomeScreen} />
       <Stack.Screen name="Login" component={LoginScreen} />
+      <Stack.Screen name="AlumniSignUpFlow" component={AlumniSignUpScreen} />
       <Stack.Screen name="AdmissionsFlow" component={AdmissionsFlow} />
       <Stack.Screen name="AdmissionsHome" component={AdmissionsHome} />
       <Stack.Screen name="AdmissionsWebView" component={AdmissionsWebView} />

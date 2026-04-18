@@ -38,10 +38,7 @@ export function UnifiedLoginPage() {
     <div className="w-screen h-screen overflow-hidden bg-gray-100">
       <div className="relative h-screen w-full max-w-[430px] mx-auto flex flex-col bg-white">
         <header className="bg-[#1a1a1a] text-white h-14 flex items-center justify-between px-4 flex-shrink-0">
-          <button onClick={() => router.push('/')}
-            className="w-9 h-9 flex items-center justify-center rounded-lg hover:bg-white/10 transition-colors">
-            <ArrowLeft className="w-5 h-5" />
-          </button>
+          <div className="w-9" />
           <div className="flex items-center gap-0.5">
             <span className="text-[#F59E0B] font-bold text-base tracking-tight">CAMPUS</span>
             <span className="text-white font-light text-base tracking-tight">Portal</span>
@@ -100,9 +97,9 @@ export function UnifiedLoginPage() {
                 className="w-full h-11 rounded-lg border-2 border-gray-300 text-gray-700 font-semibold text-sm hover:bg-gray-50 transition-colors">
                 Track Application Status
               </button>
-              <button onClick={() => router.push('/')}
+              <button onClick={() => router.push('/alumni/signup')}
                 className="w-full h-11 rounded-lg border-2 border-[#F59E0B] text-[#F59E0B] font-semibold text-sm hover:bg-amber-50 transition-colors">
-                ← Back to Home
+                Alumni Registration →
               </button>
             </div>
           </div>

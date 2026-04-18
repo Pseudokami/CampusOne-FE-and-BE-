@@ -1,5 +1,5 @@
 'use client'
-import { useNavigate } from "next/navigation";
+import { useRouter } from "next/navigation";
 import type { AppSession } from "../types/admissions.types";
 
 interface MobileHeaderProps {

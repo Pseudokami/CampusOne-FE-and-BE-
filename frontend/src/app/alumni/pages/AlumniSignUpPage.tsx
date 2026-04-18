@@ -1,4 +1,4 @@
-﻿'use client'
+'use client'
 import { useState } from "react";
 import { AlumniSignUpHome } from "../components/AlumniSignUpHome";
 import { AlumniCreateAccount } from "../components/AlumniCreateAccount";
@@ -20,7 +20,7 @@ export interface AlumniSignUpSession {
 
 export function AlumniSignUpPage() {
   const [session, setSession] = useState<AlumniSignUpSession>({
-    step: "home",
+    step: "create-account",
     alumniId: null,
     email: "",
     firstName: "",

@@ -36,13 +36,13 @@ export default function LoginScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
+        <TouchableOpacity style={styles.backButton} onPress={() => navigation.navigate('Welcome')}>
           <Ionicons name="arrow-back" size={24} color="#fff" />
         </TouchableOpacity>
-        <View style={styles.headerContent}>
+        <TouchableOpacity style={styles.headerContent} onPress={() => navigation.navigate('Welcome')}>
           <Ionicons name="school-outline" size={20} color="#F59E0B" />
           <Text style={styles.headerText}>CAMPUS Portal</Text>
-        </View>
+        </TouchableOpacity>
         <View style={{ width: 40 }} />
       </View>
 

@@ -23,6 +23,9 @@ export interface LoginResponse {
 }
 
 async function detectUserRole(email: string): Promise<UserRole | null> {
+  // Get the current auth user's UUID for alumni check (no FK — uses actor_uuid)
+  const { data: { user: authUser } } = await supabase.auth.getUser();
+
   const { data: student } = await supabase.from('student_accounts').select('id').eq('email', email).maybeSingle();
   if (student) return 'student';
 
@@ -31,6 +34,16 @@ async function detectUserRole(email: string): Promise<UserRole | null> {
 
   const { data: professor } = await supabase.from('professor_users').select('id').eq('email', email).maybeSingle();
   if (professor) return 'professor';
+
+  // Alumni check — matches actor_uuid (auth UID) in alumni_reg_activity_logs (no FK, isolated table)
+  if (authUser?.id) {
+    const { data: alumni } = await supabase
+      .from('alumni_reg_activity_logs')
+      .select('actor_uuid')
+      .eq('actor_uuid', authUser.id)
+      .maybeSingle();
+    if (alumni) return 'alumni';
+  }
 
   const { data: applicant } = await supabase.from('applicant_profiles').select('id').eq('email', email).maybeSingle();
   if (applicant) return 'applicant';

@@ -21,6 +21,7 @@ import gradesRouter from './routes/grades';
 import dashboardRouter from './routes/dashboard';
 import subjectsRouter from './routes/subjects';
 import coursesRouter from './routes/courses';
+import alumniRouter from './routes/alumni';
 
 app.use('/api/enrollment', enrollmentRouter);
 app.use('/api/auth', authRouter);
@@ -29,6 +30,7 @@ app.use('/api/grades', gradesRouter);
 app.use('/api/dashboard', dashboardRouter);
 app.use('/api/subjects', subjectsRouter);
 app.use('/api/courses', coursesRouter);
+app.use('/api/alumni', alumniRouter);
 
 const PORT = process.env.PORT ?? 3000;
 app.listen(PORT, () => {
